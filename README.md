@@ -1,0 +1,139 @@
+# Discord URL Sender
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/downloads/)
+
+A GUI application for sending URL collections to Discord via webhooks, built with Clean Architecture principles.
+
+[日本語ドキュメント (Japanese Documentation)](README_ja.md)
+
+> **Note**: This project is primarily maintained in Japanese. English documentation is provided for convenience, but Japanese documentation (README_ja.md) is the primary reference.
+
+## Features
+
+- **GUI Interface**: Easy-to-use graphical interface for webhook operations
+- **Webhook URL Input**: Configure Discord webhook URLs
+- **Channel URL Support**: Optional channel URL mentions
+- **Dynamic Link Management**: Add and remove links dynamically
+- **Message Preview**: Preview JSON payload before sending
+- **Discord Integration**: Send formatted embed messages to Discord
+- **YouTube Thumbnail Support**: Automatically detects YouTube URLs and displays video thumbnails in embeds
+
+## Architecture
+
+This application follows Clean Architecture principles, ensuring maintainability, testability, and extensibility.
+
+```
+src/
+├── domain/              # Business rules (no external dependencies)
+│   ├── entities/        # Link, DiscordMessage, WebhookConfig
+│   └── repositories/    # Repository interfaces
+├── use_cases/           # Application business logic
+│   ├── send_message.py
+│   └── preview_message.py
+├── infrastructure/      # External integrations
+│   ├── http/           # DiscordClient
+│   └── repositories/   # Repository implementations
+├── presentation/        # UI layer
+│   ├── gui/            # Tkinter GUI
+│   └── presenters/     # Presenters
+└── main.py             # Entry point with dependency injection
+```
+
+For detailed architecture documentation, see [ARCHITECTURE.md](ARCHITECTURE.md) (Japanese).
+
+## Requirements
+
+- Python 3.10 or higher
+- Anaconda or Miniconda (recommended)
+
+## Setup
+
+### Method 1: Using Conda (Recommended)
+
+1. **Create conda environment**
+   ```bash
+   conda create -n discord_url_sender python=3.10 -y
+   ```
+
+2. **Activate environment**
+   ```bash
+   conda activate discord_url_sender
+   ```
+
+3. **Install dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+4. **Run application**
+   ```bash
+   cd src
+   python main.py
+   ```
+
+   Or on Windows, simply run:
+   ```bash
+   run.bat
+   ```
+
+### Method 2: Using Regular Python
+
+1. **Install dependencies**
+   ```bash
+   pip install -r requirements.txt
+   ```
+
+2. **Run application**
+   ```bash
+   cd src
+   python main.py
+   ```
+
+## Usage
+
+1. **Webhook URL**: Enter your Discord webhook URL from Server Settings → Integrations → Webhooks
+2. **Channel URL**: (Optional) Enter the channel URL where you want to mention
+3. **Username**: Bot display name
+4. **Embed Title**: Title for the embed message
+5. **Embed Description**: Description text
+6. **Embed Color**: Color in decimal format (e.g., 5814783)
+7. **Links**: Add link entries with name and URL (use "Add Link" button)
+8. **Preview**: Click to preview the JSON payload
+9. **Send**: Click to send the message to Discord
+
+For detailed usage examples, see [USAGE_EXAMPLE.md](USAGE_EXAMPLE.md) (Japanese).
+
+## Getting Discord Webhook URL
+
+1. Open Discord server settings
+2. Go to "Integrations" → "Webhooks"
+3. Click "New Webhook"
+4. Configure webhook name and channel
+5. Click "Copy Webhook URL"
+
+## Contributing
+
+Contributions are welcome! Please read [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+## License
+
+This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
+
+## Security
+
+If you discover a security vulnerability, please refer to [SECURITY.md](SECURITY.md).
+
+## Versioning
+
+This project uses [Semantic Versioning](https://semver.org/).
+
+Current version: **v0.2.0** (YouTube thumbnail support added)
+
+## Author
+
+Created with Clean Architecture principles for maintainability and extensibility.
+
+## Acknowledgments
+
+Based on the [test_discors_webhook](https://github.com/qua121/test_discors_webhook) project.

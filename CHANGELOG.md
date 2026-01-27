@@ -1,0 +1,82 @@
+# Changelog / 変更履歴
+
+All notable changes to this project will be documented in this file.
+
+このプロジェクトのすべての注目すべき変更はこのファイルに記録されます。
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+形式は [Keep a Changelog](https://keepachangelog.com/ja/1.0.0/) に基づいており、
+このプロジェクトは [Semantic Versioning](https://semver.org/lang/ja/) に準拠しています。
+
+## [Unreleased]
+
+### Security / セキュリティ
+- Updated requests from 2.31.0 to 2.34.2 to fix known vulnerabilities / 既知の脆弱性を修正するため requests を 2.31.0 から 2.34.2 に更新
+
+## [0.2.0] - 2026-01-27
+
+### Added / 追加
+- YouTube thumbnail auto-detection and display / YouTube サムネイルの自動検出と表示
+- YouTube URL parser (YouTubeURL value object) / YouTube URL パーサー（YouTubeURL値オブジェクト）
+- Support for multiple YouTube URL formats / 複数のYouTube URL形式のサポート:
+  - Standard URL (`https://www.youtube.com/watch?v=VIDEO_ID`)
+  - Short URL (`https://youtu.be/VIDEO_ID`)
+  - Live URL (`https://www.youtube.com/live/VIDEO_ID`)
+  - Embed URL (`https://www.youtube.com/embed/VIDEO_ID`)
+- Automatic thumbnail embedding in Discord messages / Discordメッセージへのサムネイル自動埋め込み
+
+### Changed / 変更
+- Enhanced DiscordMessage entity with YouTube detection / YouTube検出機能を追加してDiscordMessageエンティティを強化
+- Updated embed payload to include thumbnail field / サムネイルフィールドを含むようにembedペイロードを更新
+
+## [0.1.0] - 2026-01-27
+
+### Added / 追加
+- Initial MVP release / 初期MVPリリース
+- GUI interface with Tkinter / TkinterによるGUIインターフェース
+- Discord webhook integration / Discord Webhook連携
+- Dynamic link management / 動的リンク管理
+- Message preview functionality / メッセージプレビュー機能
+- Clean Architecture implementation / クリーンアーキテクチャの実装
+- Domain layer (entities and repository interfaces) / ドメイン層（エンティティとリポジトリインターフェース）
+- Use cases layer (business logic) / ユースケース層（ビジネスロジック）
+- Infrastructure layer (Discord API integration) / インフラストラクチャ層（Discord API連携）
+- Presentation layer (GUI and presenters) / プレゼンテーション層（GUIとプレゼンター）
+- Input validation / 入力バリデーション
+- Error handling / エラーハンドリング
+- English and Japanese documentation / 英語と日本語のドキュメント
+- MIT License / MITライセンス
+- Contributing guidelines / コントリビューションガイドライン
+- Issue and PR templates / IssueとPRテンプレート
+- Code of Conduct / 行動規範
+- Security policy / セキュリティポリシー
+
+### Changed / 変更
+- なし / None
+
+### Deprecated / 非推奨
+- なし / None
+
+### Removed / 削除
+- なし / None
+
+### Fixed / 修正
+- なし / None
+
+### Security / セキュリティ
+- HTTPS-only webhook URLs / HTTPS専用のWebhook URL
+- Input validation for all user inputs / すべてのユーザー入力に対するバリデーション
+
+---
+
+## Version History / バージョン履歴
+
+- **0.1.0** (2026-01-27) - Initial MVP release / 初期MVPリリース
+
+## Versioning Guide / バージョニングガイド
+
+- **MAJOR** version: Incompatible API changes / 互換性のないAPI変更
+- **MINOR** version: Backward-compatible functionality additions / 後方互換性のある機能追加
+- **PATCH** version: Backward-compatible bug fixes / 後方互換性のあるバグ修正

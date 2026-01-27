@@ -1,0 +1,164 @@
+# Discord URL Sender
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![Python Version](https://img.shields.io/badge/python-3.10%2B-blue)](https://www.python.org/downloads/)
+
+GUI付きのDiscord Webhook URLセンダーアプリケーション。クリーンアーキテクチャに基づいて設計されたMVPです。
+
+[English Documentation](README.md)
+
+> **注意**: このプロジェクトは主に日本語でメンテナンスされています。英語版ドキュメント（README.md）も提供していますが、日本語版が主要なリファレンスです。
+
+## 機能
+
+- GUI上でWebhook URLを入力
+- 送信チャンネルのURLを入力
+- 送信するリンク（名前とURL）を動的に追加・削除
+- メッセージのプレビュー機能
+- Discord Webhookへの送信機能
+- **YouTubeサムネイル自動表示**: YouTube URLを検出して動画のサムネイルをEmbed内に自動表示
+
+## アーキテクチャ
+
+このアプリケーションはクリーンアーキテクチャの原則に従って設計されています：
+
+```
+src/
+├── domain/                 # ドメイン層（ビジネスルール）
+│   ├── entities/          # エンティティ
+│   │   ├── link.py
+│   │   ├── discord_message.py
+│   │   └── webhook_config.py
+│   └── repositories/      # リポジトリインターフェース
+│       └── webhook_repository.py
+├── use_cases/             # ユースケース層（アプリケーションビジネスロジック）
+│   ├── send_message.py
+│   └── preview_message.py
+├── infrastructure/        # インフラストラクチャ層（外部連携）
+│   ├── http/
+│   │   └── discord_client.py
+│   └── repositories/
+│       └── discord_webhook_repository.py
+├── presentation/          # プレゼンテーション層（UI）
+│   ├── gui/
+│   │   └── main_window.py
+│   └── presenters/
+│       └── message_presenter.py
+└── main.py               # エントリーポイント（依存性注入）
+```
+
+### 層の責務
+
+1. **Domain層**: ビジネスロジックとエンティティを定義。外部依存なし。
+2. **Use Cases層**: アプリケーション固有のビジネスルールを実装。
+3. **Infrastructure層**: 外部サービス（Discord API）との連携を実装。
+4. **Presentation層**: UIとユーザーインタラクションを処理。
+
+## 必要要件
+
+- Python 3.10以上
+- Anaconda または Miniconda（推奨）
+
+## セットアップ
+
+### 方法1: Conda環境を使用（推奨）
+
+#### 1. Conda環境を作成
+
+```bash
+conda create -n discord_url_sender python=3.10 -y
+```
+
+#### 2. 環境をアクティベート
+
+```bash
+conda activate discord_url_sender
+```
+
+#### 3. 依存関係をインストール
+
+```bash
+pip install -r requirements.txt
+```
+
+#### 4. アプリケーションを実行
+
+**コマンドラインから:**
+```bash
+python src/main.py
+```
+
+**または、バッチファイルから（Windows）:**
+```bash
+run.bat
+```
+
+### 方法2: 通常のPython環境
+
+#### 1. 依存関係をインストール
+
+```bash
+pip install -r requirements.txt
+```
+
+#### 2. アプリケーションを実行
+
+```bash
+python src/main.py
+```
+
+## 使い方
+
+1. **Webhook URL**: Discordの連携サービスから取得したWebhook URLを入力
+2. **Channel URL**: メッセージを送信したいチャンネルのURLを入力（オプション）
+3. **Username**: Webhook投稿時の表示名を入力
+4. **Embed Title**: Embedメッセージのタイトルを入力
+5. **Embed Description**: Embedメッセージの説明を入力
+6. **Embed Color**: Embedの色を10進数で入力（例: 5814783）
+7. **Links**:
+   - 「Add Link」ボタンでリンクを追加
+   - 各リンクに名前とURLを入力
+   - 「Remove」ボタンで不要なリンクを削除
+8. **Preview**: メッセージのJSONプレビューを表示
+9. **Send**: Discordにメッセージを送信
+
+## Discord Webhook URLの取得方法
+
+1. Discordサーバーの設定を開く
+2. 「連携サービス」→「ウェブフック」を選択
+3. 「新しいウェブフック」をクリック
+4. ウェブフックの名前とチャンネルを設定
+5. 「ウェブフックURLをコピー」をクリック
+
+## 拡張性
+
+このアプリケーションは以下のような拡張が容易です：
+
+- **新しいメッセージ形式**: `domain/entities`に新しいエンティティを追加
+- **他のプラットフォーム対応**: `infrastructure/repositories`に新しいリポジトリ実装を追加
+- **新しいUI**: `presentation/gui`に新しいウィンドウコンポーネントを追加
+- **新しいユースケース**: `use_cases`に新しいユースケースを追加
+
+## コントリビューション
+
+コントリビューションを歓迎します！詳細は [CONTRIBUTING.md](CONTRIBUTING.md) をご覧ください。
+
+## セキュリティ
+
+セキュリティ脆弱性を発見した場合は、[SECURITY.md](SECURITY.md) をご参照ください。
+
+## バージョン管理
+
+このプロジェクトは [Semantic Versioning](https://semver.org/lang/ja/) に準拠しています。
+
+現在のバージョン: **v0.2.0** (YouTubeサムネイル機能追加)
+
+変更履歴は [CHANGELOG.md](CHANGELOG.md) をご覧ください。
+
+## ライセンス
+
+このプロジェクトは MIT License の下でライセンスされています。詳細は [LICENSE](LICENSE) ファイルをご覧ください。
+
+## 謝辞
+
+[test_discors_webhook](https://github.com/qua121/test_discors_webhook) プロジェクトをベースに作成されました。

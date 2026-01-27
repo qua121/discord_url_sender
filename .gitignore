@@ -1,0 +1,123 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv
+
+# IDE
+.vscode/
+.idea/
+.claude/
+*.swp
+*.swo
+*~
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Conda
+.conda/
+
+# Environment variables
+.env
+.env.*
+!.env.example
+
+# Configuration files (may contain sensitive data)
+.config
+config.json
+config.yaml
+config.yml
+settings.json
+settings.yaml
+
+# Credentials and secrets
+credentials.*
+secrets.*
+token.*
+*.pem
+*.key
+*.cert
+*.crt
+id_rsa*
+*.p12
+*.pfx
+
+# Logs
+*.log
+logs/
+
+# Test coverage
+.coverage
+htmlcov/
+.pytest_cache/
+
+# Test files
+test_*.py
+*_test.py
+
+# Temporary files
+*.tmp
+*.temp
+~$*
+*.swp
+*.swo
+
+# Backup files
+*.bak
+*.backup
+*~
+*.orig
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+
+# Cache
+.cache/
+*.cache
+
+# Security scan results
+.bandit
+.safety
+security-report.*
+vulnerability-report.*
+SECURITY_AUDIT.md
+
+# Windows specific
+desktop.ini
+ehthumbs.db
+$RECYCLE.BIN/
+
+# macOS specific
+.AppleDouble
+.LSOverride
+._*
+
+# Project specific
+# Add any project-specific files that should not be committed
