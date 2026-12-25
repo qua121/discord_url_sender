@@ -1,6 +1,7 @@
 """Main window for Discord URL Sender application."""
 import tkinter as tk
 from tkinter import ttk, scrolledtext, messagebox
+from typing import Optional
 from presentation.presenters.message_presenter import MessagePresenter
 
 try:
@@ -187,24 +188,36 @@ class MainWindow:
                 links.append((name, url))
         return links
 
-    def _preview_message(self):
-        """Preview the message."""
+    def _read_message_input(self) -> Optional[dict]:
+        """Read the message input shared by preview and send.
+
+        Shows an error dialog if the embed color is not a number.
+
+        Returns:
+            Keyword arguments for the presenter, None if the input is invalid
+        """
         try:
             embed_color = int(self.embed_color_entry.get())
         except ValueError:
             messagebox.showerror("Error", "Embed color must be a valid number")
+            return None
+
+        return {
+            "channel_url": self.channel_url_entry.get(),
+            "username": self.username_entry.get(),
+            "embed_title": self.embed_title_entry.get(),
+            "embed_description": self.embed_description_entry.get(),
+            "embed_color": embed_color,
+            "links": self._get_links()
+        }
+
+    def _preview_message(self):
+        """Preview the message."""
+        message_input = self._read_message_input()
+        if message_input is None:
             return
 
-        links = self._get_links()
-
-        success, preview = self.presenter.preview_message(
-            channel_url=self.channel_url_entry.get(),
-            username=self.username_entry.get(),
-            embed_title=self.embed_title_entry.get(),
-            embed_description=self.embed_description_entry.get(),
-            embed_color=embed_color,
-            links=links
-        )
+        success, preview = self.presenter.preview_message(**message_input)
 
         self.preview_text.delete(1.0, tk.END)
         self.preview_text.insert(1.0, preview)
@@ -214,22 +227,13 @@ class MainWindow:
 
     def _send_message(self):
         """Send the message."""
-        try:
-            embed_color = int(self.embed_color_entry.get())
-        except ValueError:
-            messagebox.showerror("Error", "Embed color must be a valid number")
+        message_input = self._read_message_input()
+        if message_input is None:
             return
-
-        links = self._get_links()
 
         success, message = self.presenter.send_message(
             webhook_url=self.webhook_url_entry.get(),
-            channel_url=self.channel_url_entry.get(),
-            username=self.username_entry.get(),
-            embed_title=self.embed_title_entry.get(),
-            embed_description=self.embed_description_entry.get(),
-            embed_color=embed_color,
-            links=links
+            **message_input
         )
 
         if success:
