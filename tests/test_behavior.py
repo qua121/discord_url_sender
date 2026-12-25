@@ -1,0 +1,224 @@
+"""Tests that pin down the current behavior, from the presenter to the HTTP call.
+
+requests.post is always mocked, so nothing is sent to Discord.
+"""
+import json
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import Mock, patch
+
+# The application imports its modules relative to src/ (see run.bat)
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+import requests
+
+from domain.entities import DiscordMessage, Link, WebhookConfig
+from domain.value_objects import YouTubeURL
+from infrastructure.http.discord_client import DiscordClient
+from infrastructure.repositories.discord_webhook_repository import DiscordWebhookRepository
+from presentation.presenters.message_presenter import MessagePresenter
+from use_cases.preview_message import PreviewMessageUseCase
+from use_cases.send_message import SendMessageUseCase
+
+WEBHOOK_URL = "https://discord.com/api/webhooks/1/dummy"
+VIDEO_ID = "abcDEF123_-"
+THUMBNAIL_URL = f"https://img.youtube.com/vi/{VIDEO_ID}/maxresdefault.jpg"
+
+INPUT = {
+    "channel_url": "https://discord.com/channels/1/2",
+    "username": "公式リンク",
+    "embed_title": "まとめ",
+    "embed_description": "説明",
+    "embed_color": 5814783,
+    "links": [("サイト", "https://example.com"), ("Blog", "http://example.com/blog")],
+}
+PAYLOAD = {
+    "content": "https://discord.com/channels/1/2",
+    "username": "公式リンク",
+    "embeds": [{
+        "title": "まとめ",
+        "description": "説明",
+        "color": 5814783,
+        "fields": [
+            {"name": "サイト", "value": "https://example.com", "inline": False},
+            {"name": "Blog", "value": "http://example.com/blog", "inline": False},
+        ],
+    }],
+}
+
+
+def make_message(**changes) -> DiscordMessage:
+    values = {**INPUT, "links": [Link(name, url) for name, url in INPUT["links"]]}
+    return DiscordMessage(**{**values, **changes})
+
+
+def make_presenter() -> MessagePresenter:
+    """Wire the layers the same way as main.py."""
+    repository = DiscordWebhookRepository(DiscordClient())
+    return MessagePresenter(SendMessageUseCase(repository), PreviewMessageUseCase())
+
+
+class PayloadTest(unittest.TestCase):
+    def test_payload(self):
+        self.assertEqual(make_message().to_payload(), PAYLOAD)
+
+    def test_empty_channel_url_becomes_null(self):
+        self.assertIsNone(make_message(channel_url="").to_payload()["content"])
+
+    def test_first_youtube_link_sets_thumbnail(self):
+        links = [
+            Link("Site", "https://example.com"),
+            Link("Video", f"https://youtu.be/{VIDEO_ID}"),
+            Link("Other", "https://youtu.be/zzzzzzzzzzz"),
+        ]
+        embed = make_message(links=links).to_payload()["embeds"][0]
+        self.assertEqual(embed["thumbnail"], {"url": THUMBNAIL_URL})
+
+    def test_thumbnail_can_be_disabled(self):
+        message = make_message(
+            links=[Link("Video", f"https://youtu.be/{VIDEO_ID}")],
+            enable_youtube_thumbnails=False,
+        )
+        self.assertNotIn("thumbnail", message.to_payload()["embeds"][0])
+
+
+class ValidationTest(unittest.TestCase):
+    def test_message(self):
+        cases = [
+            ({}, (True, "")),
+            ({"embed_color": 0}, (True, "")),
+            ({"embed_color": 16777215}, (True, "")),
+            ({"embed_description": ""}, (True, "")),
+            ({"username": " "}, (False, "Username cannot be empty")),
+            ({"embed_title": ""}, (False, "Embed title cannot be empty")),
+            ({"embed_color": -1}, (False, "Embed color must be between 0 and 16777215")),
+            ({"embed_color": 16777216}, (False, "Embed color must be between 0 and 16777215")),
+            ({"links": []}, (False, "At least one link is required")),
+            ({"links": [Link("a", "https://a"), Link("", "https://b")]},
+             (False, "Link name cannot be empty")),
+        ]
+        for changes, expected in cases:
+            with self.subTest(changes=changes):
+                self.assertEqual(make_message(**changes).validate(), expected)
+
+    def test_link(self):
+        cases = [
+            (Link("a", "http://a"), (True, "")),
+            (Link(" ", "https://a"), (False, "Link name cannot be empty")),
+            (Link("a", " "), (False, "Link URL cannot be empty")),
+            (Link("a", "ftp://a"), (False, "Link URL must start with http:// or https://")),
+        ]
+        for link, expected in cases:
+            with self.subTest(link=link):
+                self.assertEqual(link.validate(), expected)
+
+    def test_webhook(self):
+        cases = [
+            (WEBHOOK_URL, (True, "")),
+            (" ", (False, "Webhook URL cannot be empty")),
+            ("https://example.com/", (False, "Invalid Discord webhook URL format")),
+        ]
+        for url, expected in cases:
+            with self.subTest(url=url):
+                self.assertEqual(WebhookConfig(url).validate(), expected)
+
+
+class YouTubeURLTest(unittest.TestCase):
+    def test_youtube_urls(self):
+        for url in [
+            f"https://www.youtube.com/watch?v={VIDEO_ID}",
+            f"https://youtube.com/watch?v={VIDEO_ID}&t=10s",
+            f"https://www.youtube.com/live/{VIDEO_ID}",
+            f"https://www.youtube.com/embed/{VIDEO_ID}",
+            f"https://youtu.be/{VIDEO_ID}?t=10",
+        ]:
+            with self.subTest(url=url):
+                youtube_url = YouTubeURL(url)
+                self.assertTrue(youtube_url.is_youtube_url)
+                self.assertEqual(youtube_url.video_id, VIDEO_ID)
+                self.assertEqual(youtube_url.thumbnail_url, THUMBNAIL_URL)
+
+    def test_other_urls(self):
+        for url in ["", "https://example.com", "https://www.youtube.com/@channel",
+                    "https://youtu.be/short"]:
+            with self.subTest(url=url):
+                youtube_url = YouTubeURL(url)
+                self.assertFalse(youtube_url.is_youtube_url)
+                self.assertIsNone(youtube_url.video_id)
+                self.assertIsNone(youtube_url.thumbnail_url)
+
+
+@patch("requests.post")
+class SendTest(unittest.TestCase):
+    def send(self, **changes):
+        return make_presenter().send_message(**{"webhook_url": WEBHOOK_URL, **INPUT, **changes})
+
+    def test_success(self, post):
+        post.return_value = Mock(status_code=204, text="")
+        self.assertEqual(self.send(), (True, "Message sent successfully!"))
+        post.assert_called_once_with(WEBHOOK_URL, json=PAYLOAD, timeout=10)
+
+    def test_error_status(self, post):
+        cases = [
+            (400, "Bad request: body"),
+            (404, "Webhook not found (may have been deleted)"),
+            (429, "Error (Status 429): body"),
+            (500, "Error (Status 500): body"),
+        ]
+        for status, expected in cases:
+            with self.subTest(status=status):
+                post.return_value = Mock(status_code=status, text="body")
+                self.assertEqual(self.send(), (False, expected))
+
+    def test_request_exception(self, post):
+        cases = [
+            (requests.exceptions.Timeout(), "Error (Status 0): Request timeout"),
+            (requests.exceptions.ConnectionError(), "Error (Status 0): Connection error"),
+            (requests.exceptions.RequestException("x"), "Error (Status 0): Request error: x"),
+        ]
+        for error, expected in cases:
+            with self.subTest(error=error):
+                post.side_effect = error
+                self.assertEqual(self.send(), (False, expected))
+
+    def test_invalid_input_is_not_sent(self, post):
+        cases = [
+            # The webhook is checked before the message
+            ({"webhook_url": "", "username": ""},
+             "Webhook configuration error: Webhook URL cannot be empty"),
+            ({"username": ""}, "Message validation error: Username cannot be empty"),
+        ]
+        for changes, expected in cases:
+            with self.subTest(changes=changes):
+                self.assertEqual(self.send(**changes), (False, expected))
+        post.assert_not_called()
+
+
+class PresenterTest(unittest.TestCase):
+    def test_converts_input_to_entities(self):
+        send, preview = Mock(), Mock()
+        presenter = MessagePresenter(send, preview)
+
+        self.assertIs(presenter.send_message(webhook_url=WEBHOOK_URL, **INPUT),
+                      send.execute.return_value)
+        send.execute.assert_called_once_with(WebhookConfig(WEBHOOK_URL), make_message())
+
+        self.assertIs(presenter.preview_message(**INPUT), preview.execute.return_value)
+        preview.execute.assert_called_once_with(make_message())
+
+
+class PreviewTest(unittest.TestCase):
+    def test_json(self):
+        success, preview = make_presenter().preview_message(**INPUT)
+        self.assertTrue(success)
+        self.assertEqual(preview, json.dumps(PAYLOAD, indent=2, ensure_ascii=False))
+        self.assertIn('\n  "username": "公式リンク"', preview)
+
+    def test_invalid_input(self):
+        self.assertEqual(make_presenter().preview_message(**{**INPUT, "links": []}),
+                         (False, "Validation error: At least one link is required"))
+
+
+if __name__ == "__main__":
+    unittest.main()

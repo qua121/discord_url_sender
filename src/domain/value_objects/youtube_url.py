@@ -16,8 +16,6 @@ class YouTubeURL:
 
     # Thumbnail URL template
     THUMBNAIL_URL_TEMPLATE = "https://img.youtube.com/vi/{video_id}/maxresdefault.jpg"
-    # Fallback thumbnail (if maxresdefault doesn't exist)
-    THUMBNAIL_URL_FALLBACK = "https://img.youtube.com/vi/{video_id}/hqdefault.jpg"
 
     def __init__(self, url: str):
         """Initialize YouTube URL.
@@ -66,41 +64,3 @@ class YouTubeURL:
             return None
 
         return self.THUMBNAIL_URL_TEMPLATE.format(video_id=self.video_id)
-
-    @property
-    def fallback_thumbnail_url(self) -> Optional[str]:
-        """Get fallback thumbnail URL (lower resolution).
-
-        Returns:
-            Fallback thumbnail URL if video ID found, None otherwise
-        """
-        if not self.video_id:
-            return None
-
-        return self.THUMBNAIL_URL_FALLBACK.format(video_id=self.video_id)
-
-    @staticmethod
-    def extract_video_id(url: str) -> Optional[str]:
-        """Extract video ID from YouTube URL (static method).
-
-        Args:
-            url: YouTube URL
-
-        Returns:
-            Video ID if found, None otherwise
-        """
-        youtube_url = YouTubeURL(url)
-        return youtube_url.video_id
-
-    @staticmethod
-    def get_thumbnail_url(url: str) -> Optional[str]:
-        """Get thumbnail URL from YouTube URL (static method).
-
-        Args:
-            url: YouTube URL
-
-        Returns:
-            Thumbnail URL if valid YouTube URL, None otherwise
-        """
-        youtube_url = YouTubeURL(url)
-        return youtube_url.thumbnail_url

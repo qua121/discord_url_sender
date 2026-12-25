@@ -1,6 +1,7 @@
 """Main window for Discord URL Sender application."""
 import tkinter as tk
 from tkinter import ttk, scrolledtext, messagebox
+from typing import Optional
 from presentation.presenters.message_presenter import MessagePresenter
 
 try:
@@ -40,60 +41,52 @@ class MainWindow:
         self.root.rowconfigure(0, weight=1)
         main_frame.columnconfigure(1, weight=1)
 
-        row = 0
+        # Each section starts at the given row and returns the next free row
+        row = self._create_input_fields(main_frame, 0)
+        row = self._create_separator(main_frame, row)
+        row = self._create_links_section(main_frame, row)
+        row = self._create_separator(main_frame, row)
+        row = self._create_action_buttons(main_frame, row)
+        self._create_preview_section(main_frame, row)
 
-        # Webhook URL
-        ttk.Label(main_frame, text="Webhook URL:").grid(row=row, column=0, sticky=tk.W, pady=5)
-        self.webhook_url_entry = ttk.Entry(main_frame, width=50)
-        self.webhook_url_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5)
-        row += 1
+    def _create_input_fields(self, parent: ttk.Frame, row: int) -> int:
+        """Create the webhook and message input fields."""
+        def add_entry(label: str, default: str = "") -> ttk.Entry:
+            nonlocal row
+            ttk.Label(parent, text=label).grid(row=row, column=0, sticky=tk.W, pady=5)
+            entry = ttk.Entry(parent, width=50)
+            entry.insert(0, default)
+            entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5)
+            row += 1
+            return entry
 
-        # Channel URL
-        ttk.Label(main_frame, text="Channel URL:").grid(row=row, column=0, sticky=tk.W, pady=5)
-        self.channel_url_entry = ttk.Entry(main_frame, width=50)
-        self.channel_url_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5)
-        row += 1
+        self.webhook_url_entry = add_entry("Webhook URL:")
+        self.channel_url_entry = add_entry("Channel URL:")
+        self.username_entry = add_entry("Username:", "公式リンク")
+        self.embed_title_entry = add_entry("Embed Title:", "公式リンクまとめ")
+        self.embed_description_entry = add_entry("Embed Description:", "各種SNSやサービスのリンクです")
+        self.embed_color_entry = add_entry("Embed Color (Decimal):", "5814783")
+        return row
 
-        # Username
-        ttk.Label(main_frame, text="Username:").grid(row=row, column=0, sticky=tk.W, pady=5)
-        self.username_entry = ttk.Entry(main_frame, width=50)
-        self.username_entry.insert(0, "公式リンク")
-        self.username_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5)
-        row += 1
+    def _create_separator(self, parent: ttk.Frame, row: int) -> int:
+        """Create a horizontal line between sections."""
+        ttk.Separator(parent, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=10)
+        return row + 1
 
-        # Embed title
-        ttk.Label(main_frame, text="Embed Title:").grid(row=row, column=0, sticky=tk.W, pady=5)
-        self.embed_title_entry = ttk.Entry(main_frame, width=50)
-        self.embed_title_entry.insert(0, "公式リンクまとめ")
-        self.embed_title_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5)
-        row += 1
+    def _create_section_title(self, parent: ttk.Frame, row: int, text: str) -> int:
+        """Create a bold section title."""
+        ttk.Label(parent, text=text, font=('TkDefaultFont', 10, 'bold')).grid(row=row, column=0, sticky=tk.W, pady=5)
+        return row + 1
 
-        # Embed description
-        ttk.Label(main_frame, text="Embed Description:").grid(row=row, column=0, sticky=tk.W, pady=5)
-        self.embed_description_entry = ttk.Entry(main_frame, width=50)
-        self.embed_description_entry.insert(0, "各種SNSやサービスのリンクです")
-        self.embed_description_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5)
-        row += 1
-
-        # Embed color
-        ttk.Label(main_frame, text="Embed Color (Decimal):").grid(row=row, column=0, sticky=tk.W, pady=5)
-        self.embed_color_entry = ttk.Entry(main_frame, width=50)
-        self.embed_color_entry.insert(0, "5814783")
-        self.embed_color_entry.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=5)
-        row += 1
-
-        # Separator
-        ttk.Separator(main_frame, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=10)
-        row += 1
-
-        # Links section
-        ttk.Label(main_frame, text="Links:", font=('TkDefaultFont', 10, 'bold')).grid(row=row, column=0, sticky=tk.W, pady=5)
-        row += 1
+    def _create_links_section(self, parent: ttk.Frame, row: int) -> int:
+        """Create the scrollable link list and the button to add links."""
+        row = self._create_section_title(parent, row, "Links:")
 
         # Links frame with scrollbar
-        links_container = ttk.Frame(main_frame)
+        links_container = ttk.Frame(parent)
         links_container.grid(row=row, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
-        main_frame.rowconfigure(row, weight=1)
+        parent.rowconfigure(row, weight=1)
+        row += 1
 
         # Create canvas and scrollbar for links
         canvas = tk.Canvas(links_container, height=150)
@@ -114,30 +107,25 @@ class MainWindow:
         # Add initial link entry
         self._add_link_entry()
 
-        row += 1
-
         # Add link button
-        ttk.Button(main_frame, text="Add Link", command=self._add_link_entry).grid(row=row, column=0, columnspan=2, pady=5)
-        row += 1
+        ttk.Button(parent, text="Add Link", command=self._add_link_entry).grid(row=row, column=0, columnspan=2, pady=5)
+        return row + 1
 
-        # Separator
-        ttk.Separator(main_frame, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky=(tk.W, tk.E), pady=10)
-        row += 1
-
-        # Buttons frame
-        buttons_frame = ttk.Frame(main_frame)
+    def _create_action_buttons(self, parent: ttk.Frame, row: int) -> int:
+        """Create the preview and send buttons."""
+        buttons_frame = ttk.Frame(parent)
         buttons_frame.grid(row=row, column=0, columnspan=2, pady=10)
         ttk.Button(buttons_frame, text="Preview", command=self._preview_message).pack(side=tk.LEFT, padx=5)
         ttk.Button(buttons_frame, text="Send", command=self._send_message).pack(side=tk.LEFT, padx=5)
-        row += 1
+        return row + 1
 
-        # Preview section
-        ttk.Label(main_frame, text="Preview:", font=('TkDefaultFont', 10, 'bold')).grid(row=row, column=0, sticky=tk.W, pady=5)
-        row += 1
+    def _create_preview_section(self, parent: ttk.Frame, row: int):
+        """Create the preview text area."""
+        row = self._create_section_title(parent, row, "Preview:")
 
-        self.preview_text = scrolledtext.ScrolledText(main_frame, height=10, width=70)
+        self.preview_text = scrolledtext.ScrolledText(parent, height=10, width=70)
         self.preview_text.grid(row=row, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
-        main_frame.rowconfigure(row, weight=1)
+        parent.rowconfigure(row, weight=1)
 
     def _add_link_entry(self):
         """Add a new link entry row."""
@@ -187,24 +175,36 @@ class MainWindow:
                 links.append((name, url))
         return links
 
-    def _preview_message(self):
-        """Preview the message."""
+    def _read_message_input(self) -> Optional[dict]:
+        """Read the message input shared by preview and send.
+
+        Shows an error dialog if the embed color is not a number.
+
+        Returns:
+            Keyword arguments for the presenter, None if the input is invalid
+        """
         try:
             embed_color = int(self.embed_color_entry.get())
         except ValueError:
             messagebox.showerror("Error", "Embed color must be a valid number")
+            return None
+
+        return {
+            "channel_url": self.channel_url_entry.get(),
+            "username": self.username_entry.get(),
+            "embed_title": self.embed_title_entry.get(),
+            "embed_description": self.embed_description_entry.get(),
+            "embed_color": embed_color,
+            "links": self._get_links()
+        }
+
+    def _preview_message(self):
+        """Preview the message."""
+        message_input = self._read_message_input()
+        if message_input is None:
             return
 
-        links = self._get_links()
-
-        success, preview = self.presenter.preview_message(
-            channel_url=self.channel_url_entry.get(),
-            username=self.username_entry.get(),
-            embed_title=self.embed_title_entry.get(),
-            embed_description=self.embed_description_entry.get(),
-            embed_color=embed_color,
-            links=links
-        )
+        success, preview = self.presenter.preview_message(**message_input)
 
         self.preview_text.delete(1.0, tk.END)
         self.preview_text.insert(1.0, preview)
@@ -214,22 +214,13 @@ class MainWindow:
 
     def _send_message(self):
         """Send the message."""
-        try:
-            embed_color = int(self.embed_color_entry.get())
-        except ValueError:
-            messagebox.showerror("Error", "Embed color must be a valid number")
+        message_input = self._read_message_input()
+        if message_input is None:
             return
-
-        links = self._get_links()
 
         success, message = self.presenter.send_message(
             webhook_url=self.webhook_url_entry.get(),
-            channel_url=self.channel_url_entry.get(),
-            username=self.username_entry.get(),
-            embed_title=self.embed_title_entry.get(),
-            embed_description=self.embed_description_entry.get(),
-            embed_color=embed_color,
-            links=links
+            **message_input
         )
 
         if success:
