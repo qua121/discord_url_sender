@@ -1,5 +1,8 @@
 """Main window for Discord URL Sender application."""
+import queue
+import threading
 import tkinter as tk
+import traceback
 from tkinter import ttk, scrolledtext, messagebox
 from typing import Optional
 from presentation.presenters.message_presenter import MessagePresenter
@@ -12,6 +15,8 @@ except ImportError:
 
 class MainWindow:
     """Main application window."""
+
+    SEND_POLL_INTERVAL_MS = 50
 
     def __init__(self, root: tk.Tk, presenter: MessagePresenter):
         """Initialize main window.
@@ -27,6 +32,9 @@ class MainWindow:
 
         # Link entries storage
         self.link_entries = []
+
+        # Thread of the last send, None before the first one
+        self._send_thread: Optional[threading.Thread] = None
 
         self._create_widgets()
 
@@ -116,7 +124,8 @@ class MainWindow:
         buttons_frame = ttk.Frame(parent)
         buttons_frame.grid(row=row, column=0, columnspan=2, pady=10)
         ttk.Button(buttons_frame, text="Preview", command=self._preview_message).pack(side=tk.LEFT, padx=5)
-        ttk.Button(buttons_frame, text="Send", command=self._send_message).pack(side=tk.LEFT, padx=5)
+        self.send_button = ttk.Button(buttons_frame, text="Send", command=self._send_message)
+        self.send_button.pack(side=tk.LEFT, padx=5)
         return row + 1
 
     def _create_preview_section(self, parent: ttk.Frame, row: int):
@@ -227,15 +236,45 @@ class MainWindow:
             messagebox.showerror("Preview Error", preview)
 
     def _send_message(self):
-        """Send the message."""
+        """Send the message in a background thread, so the window keeps responding."""
         message_input = self._read_message_input()
         if message_input is None:
             return
 
-        success, message = self.presenter.send_message(
-            webhook_url=self.webhook_url_entry.get().strip(),
-            **message_input
+        message_input["webhook_url"] = self.webhook_url_entry.get().strip()
+
+        results = queue.Queue()
+        self._send_thread = threading.Thread(
+            target=self._send_in_background,
+            args=(self.presenter, message_input, results)
         )
+        self._send_thread.start()
+
+        self.send_button.config(state=tk.DISABLED, text="Sending...")
+        self._wait_for_send_result(results)
+
+    @staticmethod
+    def _send_in_background(presenter: MessagePresenter, message_input: dict, results: queue.Queue):
+        """Send the message and put (success, message) in the queue.
+
+        Runs outside the main thread, so it must not touch any Tkinter object.
+        """
+        try:
+            result = presenter.send_message(**message_input)
+        except Exception as error:
+            traceback.print_exc()
+            result = False, f"Unexpected error: {error!r}"
+        results.put(result)
+
+    def _wait_for_send_result(self, results: queue.Queue):
+        """Check for the result repeatedly on the main thread, then show it."""
+        try:
+            success, message = results.get_nowait()
+        except queue.Empty:
+            self.root.after(self.SEND_POLL_INTERVAL_MS, self._wait_for_send_result, results)
+            return
+
+        self.send_button.config(state=tk.NORMAL, text="Send")
 
         if success:
             messagebox.showinfo("Success", message)
@@ -243,5 +282,10 @@ class MainWindow:
             messagebox.showerror("Error", message)
 
     def run(self):
-        """Run the application."""
+        """Run the application until the window is closed."""
         self.root.mainloop()
+
+        # Closed while sending: let the request finish. Tkinter objects must also stay
+        # alive until then, because freeing them in another thread can crash Python.
+        if self._send_thread:
+            self._send_thread.join()

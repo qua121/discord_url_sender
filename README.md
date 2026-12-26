@@ -100,7 +100,7 @@ For detailed architecture documentation, see [ARCHITECTURE.md](ARCHITECTURE.md) 
 6. **Embed Color**: Color in decimal format (e.g., 5814783)
 7. **Links**: Add link entries with name and URL (use "Add Link" button)
 8. **Preview**: Click to preview the JSON payload
-9. **Send**: Click to send the message to Discord
+9. **Send**: Click to send the message to Discord (the button is disabled until the result arrives)
 
 For detailed usage examples, see [USAGE_EXAMPLE.md](USAGE_EXAMPLE.md) (Japanese).
 

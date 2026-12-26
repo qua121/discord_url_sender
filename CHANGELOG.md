@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Ignore spaces before and after the webhook URL and the channel URL / Webhook URL と Channel URL の前後の空白を無視するように修正
 - Show an error with the row number when only the name or the URL of a link is filled in, instead of silently leaving the link out / リンクの Name か URL の片方だけが入力されているとき、黙って除かずに何番目のリンクかを示すエラーを表示するように修正
 - Show thumbnails for YouTube Shorts and for `watch` URLs where `v=` is not the first parameter, and stop treating other domains such as `notyoutu.be` as YouTube / YouTube のショートと、`v=` が先頭にない `watch` の URL にもサムネイルが付くように修正。`notyoutu.be` のような別ドメインを YouTube と判定しないように修正
+- Send in the background so the window no longer freezes while waiting for Discord; the Send button is disabled until the result arrives / Discord の応答を待つ間に画面が固まらないよう、送信をバックグラウンドで行うように修正。結果が出るまで Send ボタンは無効になる
 
 ### Security / セキュリティ
 - Updated requests from 2.31.0 to 2.34.2 to fix known vulnerabilities / 既知の脆弱性を修正するため requests を 2.31.0 から 2.34.2 に更新
