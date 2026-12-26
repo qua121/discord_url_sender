@@ -135,6 +135,16 @@ class YouTubeURLTest(unittest.TestCase):
             f"https://www.youtube.com/live/{VIDEO_ID}",
             f"https://www.youtube.com/embed/{VIDEO_ID}",
             f"https://youtu.be/{VIDEO_ID}?t=10",
+            f"https://www.youtube.com/shorts/{VIDEO_ID}?feature=share",
+            f"https://www.youtube.com/watch?list=PLx&v={VIDEO_ID}",
+            f"HTTPS://WWW.YouTube.com/watch?v={VIDEO_ID}",
+            f"http://m.youtube.com/watch?v={VIDEO_ID}#comments",
+            f"https://music.youtube.com/watch?v={VIDEO_ID}&list=x",
+            f"https://gaming.youtube.com/watch?v={VIDEO_ID}",
+            f"https://www.youtu.be/{VIDEO_ID}/",
+            # Pasted by hand: no scheme, or a second "?" instead of "&"
+            f"youtu.be/{VIDEO_ID}",
+            f"www.youtube.com/watch?v={VIDEO_ID}?t=10",
         ]:
             with self.subTest(url=url):
                 youtube_url = YouTubeURL(url)
@@ -144,7 +154,14 @@ class YouTubeURLTest(unittest.TestCase):
 
     def test_other_urls(self):
         for url in ["", "https://example.com", "https://www.youtube.com/@channel",
-                    "https://youtu.be/short"]:
+                    "https://youtu.be/short", "https://youtu.be", "https://www.youtube.com/watch",
+                    "https://www.youtube.com/shorts/", "https://www.youtube.com/watch?v=short",
+                    f"https://notyoutu.be/{VIDEO_ID}",
+                    f"https://notyoutube.com/watch?v={VIDEO_ID}",
+                    f"https://youtube.com.example.com/watch?v={VIDEO_ID}",
+                    f"https://youtu.be@example.com/{VIDEO_ID}",
+                    f"https://example.com/?url=https://youtu.be/{VIDEO_ID}",
+                    f"https://[broken/{VIDEO_ID}"]:
             with self.subTest(url=url):
                 youtube_url = YouTubeURL(url)
                 self.assertFalse(youtube_url.is_youtube_url)
