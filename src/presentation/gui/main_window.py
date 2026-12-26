@@ -162,23 +162,31 @@ class MainWindow:
             messagebox.showwarning("Warning", "At least one link is required")
 
     def _get_links(self) -> list[tuple[str, str]]:
-        """Get all links from entries.
+        """Get all links from entries, ignoring empty rows.
 
         Returns:
             list: List of (name, url) tuples
+
+        Raises:
+            ValueError: If only the name or only the URL is filled in a row
         """
         links = []
-        for _, name_entry, url_entry in self.link_entries:
+        for row, (_, name_entry, url_entry) in enumerate(self.link_entries, start=1):
             name = name_entry.get().strip()
             url = url_entry.get().strip()
-            if name and url:
-                links.append((name, url))
+            if not name and not url:
+                continue
+            if not name:
+                raise ValueError(f"Link {row}: Name cannot be empty")
+            if not url:
+                raise ValueError(f"Link {row}: URL cannot be empty")
+            links.append((name, url))
         return links
 
     def _read_message_input(self) -> Optional[dict]:
         """Read the message input shared by preview and send.
 
-        Shows an error dialog if the embed color is not a number.
+        Shows an error dialog if the embed color is not a number or a link is half-filled.
 
         Returns:
             Keyword arguments for the presenter, None if the input is invalid
@@ -189,13 +197,19 @@ class MainWindow:
             messagebox.showerror("Error", "Embed color must be a valid number")
             return None
 
+        try:
+            links = self._get_links()
+        except ValueError as error:
+            messagebox.showerror("Error", str(error))
+            return None
+
         return {
             "channel_url": self.channel_url_entry.get().strip(),
             "username": self.username_entry.get(),
             "embed_title": self.embed_title_entry.get(),
             "embed_description": self.embed_description_entry.get(),
             "embed_color": embed_color,
-            "links": self._get_links()
+            "links": links
         }
 
     def _preview_message(self):

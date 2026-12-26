@@ -85,5 +85,48 @@ class SpaceAroundUrlTest(MainWindowTestCase):
                 self.assertEqual(self.post.call_args.kwargs["json"]["content"], expected)
 
 
+class HalfFilledLinkTest(MainWindowTestCase):
+    CASES = [
+        # Rows are counted as shown on the screen, including empty ones
+        ([("ok", "https://example.com"), ("", ""), ("nameonly", " ")],
+         "Link 3: URL cannot be empty"),
+        ([("ok", "https://example.com"), (" ", "https://example.org")],
+         "Link 2: Name cannot be empty"),
+        ([("nameonly", "")], "Link 1: URL cannot be empty"),
+    ]
+
+    def test_send_shows_error_and_does_not_post(self):
+        for links, expected in self.CASES:
+            with self.subTest(links=links):
+                self.messagebox.reset_mock()
+                self.fill_links(*links)
+                self.send()
+                self.messagebox.showerror.assert_called_once_with("Error", expected)
+                self.messagebox.showinfo.assert_not_called()
+                self.post.assert_not_called()
+
+    def test_preview_shows_the_same_error(self):
+        for links, expected in self.CASES:
+            with self.subTest(links=links):
+                self.messagebox.reset_mock()
+                self.fill_links(*links)
+                self.preview()
+                self.messagebox.showerror.assert_called_once_with("Error", expected)
+
+    def test_empty_rows_are_ignored(self):
+        self.fill_links(("", " "), ("ok", "https://example.com"), ("", ""))
+        self.send()
+        fields = self.post.call_args.kwargs["json"]["embeds"][0]["fields"]
+        self.assertEqual([(f["name"], f["value"]) for f in fields], [("ok", "https://example.com")])
+        self.messagebox.showinfo.assert_called_once()
+
+    def test_only_empty_rows(self):
+        self.fill_links(("", ""))
+        self.send()
+        self.messagebox.showerror.assert_called_once_with(
+            "Error", "Message validation error: At least one link is required")
+        self.post.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()
