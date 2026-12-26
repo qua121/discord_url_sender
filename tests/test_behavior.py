@@ -159,8 +159,17 @@ class SendTest(unittest.TestCase):
         self.assertEqual(self.send(), (True, "Message sent successfully!"))
         post.assert_called_once_with(WEBHOOK_URL, json=PAYLOAD, timeout=10)
 
+    def test_any_2xx_is_success(self, post):
+        # Discord returns 200 with the created message when the URL has ?wait=true
+        for status, body in [(200, '{"id":"1"}'), (201, ""), (299, "")]:
+            with self.subTest(status=status):
+                post.return_value = Mock(status_code=status, text=body)
+                self.assertEqual(self.send(webhook_url=f"{WEBHOOK_URL}?wait=true"),
+                                 (True, "Message sent successfully!"))
+
     def test_error_status(self, post):
         cases = [
+            (302, "Error (Status 302): body"),
             (400, "Bad request: body"),
             (404, "Webhook not found (may have been deleted)"),
             (429, "Error (Status 429): body"),
