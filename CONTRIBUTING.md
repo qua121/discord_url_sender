@@ -145,7 +145,7 @@ While we provide English documentation, **the primary language for maintenance a
 - **主要言語**: 日本語
 - **アーキテクチャ**: クリーンアーキテクチャ
 - **現在のフェーズ**: MVP（最小限の実用的な製品）
-- **テスト**: 現在は未実装（将来追加予定）
+- **テスト**: 標準の unittest（リポジトリ直下で `python -m unittest discover -s tests`。外部通信なし、GUI は対象外）
 
 ### コミュニティ
 
