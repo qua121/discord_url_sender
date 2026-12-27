@@ -209,6 +209,10 @@ Message sent successfully!
 
 - 最低1つのリンク（NameとURL両方）が入力されている必要があります
 
+### "Link 2: URL cannot be empty"、"Link 2: Name cannot be empty"エラー
+
+- 上から2番目のリンクで、NameかURLの片方だけが入力されています。両方を入力するか、不要なら両方とも空にしてください（両方とも空の行は無視されます）
+
 ### "Webhook URL must start with https://discord.com/api/webhooks/"エラー
 
 - Webhook URLが正しい形式か確認してください
