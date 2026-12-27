@@ -22,7 +22,9 @@ class DiscordClient:
             response = requests.post(
                 webhook_url,
                 json=payload,
-                timeout=timeout
+                timeout=timeout,
+                # A redirected POST is resent as GET, so a 200 would not mean it was posted
+                allow_redirects=False
             )
             return response.status_code, response.text
         except requests.exceptions.Timeout:

@@ -1,10 +1,13 @@
 """Tests that pin down the current behavior, from the presenter to the HTTP call.
 
-requests.post is always mocked, so nothing is sent to Discord.
+Nothing is sent to Discord: requests.post is mocked, or the request goes to a local server.
 """
 import json
+import os
 import sys
+import threading
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest.mock import Mock, patch
 
@@ -157,7 +160,8 @@ class SendTest(unittest.TestCase):
     def test_success(self, post):
         post.return_value = Mock(status_code=204, text="")
         self.assertEqual(self.send(), (True, "Message sent successfully!"))
-        post.assert_called_once_with(WEBHOOK_URL, json=PAYLOAD, timeout=10)
+        post.assert_called_once_with(WEBHOOK_URL, json=PAYLOAD, timeout=10,
+                                     allow_redirects=False)
 
     def test_any_2xx_is_success(self, post):
         # Discord returns 200 with the created message when the URL has ?wait=true
@@ -202,6 +206,43 @@ class SendTest(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertEqual(self.send(**changes), (False, expected))
         post.assert_not_called()
+
+
+class RedirectTest(unittest.TestCase):
+    def test_redirect_is_an_error_and_not_followed(self):
+        received = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def do_POST(self):
+                received.append(("POST", self.path))
+                self.rfile.read(int(self.headers["Content-Length"]))
+                self.send_response(302)
+                self.send_header("Location", "/elsewhere")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def do_GET(self):
+                received.append(("GET", self.path))
+                self.send_response(200)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+
+            def log_message(self, *args):
+                pass
+
+        server = HTTPServer(("127.0.0.1", 0), Handler)
+        self.addCleanup(server.server_close)
+        thread = threading.Thread(target=server.serve_forever)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+
+        config = WebhookConfig(f"http://127.0.0.1:{server.server_port}/webhook")
+        with patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}):
+            result = DiscordWebhookRepository(DiscordClient()).send_message(config, make_message())
+
+        self.assertEqual(result, (False, "", 302))
+        self.assertEqual(received, [("POST", "/webhook")])
 
 
 class PresenterTest(unittest.TestCase):
