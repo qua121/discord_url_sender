@@ -28,6 +28,11 @@
    https://www.youtube.com/embed/VIDEO_ID
    ```
 
+5. **ショートURL**
+   ```
+   https://www.youtube.com/shorts/VIDEO_ID
+   ```
+
 ### 動作仕様
 
 - リンク内にYouTube URLが含まれていると、自動的に検出されます

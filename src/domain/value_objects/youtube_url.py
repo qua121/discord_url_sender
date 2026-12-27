@@ -1,18 +1,26 @@
 """YouTube URL value object."""
 import re
 from typing import Optional
+from urllib.parse import parse_qs, urlparse
 
 
 class YouTubeURL:
     """Value object for YouTube URLs with thumbnail support."""
 
-    # YouTube URL patterns
-    PATTERNS = [
-        r'(?:https?://)?(?:www\.)?youtube\.com/watch\?v=([a-zA-Z0-9_-]{11})',
-        r'(?:https?://)?(?:www\.)?youtube\.com/live/([a-zA-Z0-9_-]{11})',
-        r'(?:https?://)?(?:www\.)?youtube\.com/embed/([a-zA-Z0-9_-]{11})',
-        r'(?:https?://)?youtu\.be/([a-zA-Z0-9_-]{11})',
-    ]
+    YOUTUBE_HOSTS = {
+        "youtube.com",
+        "www.youtube.com",
+        "m.youtube.com",
+        "music.youtube.com",
+        "gaming.youtube.com",
+    }
+    SHORT_URL_HOSTS = {"youtu.be", "www.youtu.be"}
+
+    # Paths followed by a video ID, such as /shorts/VIDEO_ID
+    VIDEO_PATHS = {"shorts", "live", "embed"}
+
+    # Anything after the 11 characters is ignored
+    VIDEO_ID_PATTERN = re.compile(r'[a-zA-Z0-9_-]{11}')
 
     # Thumbnail URL template
     THUMBNAIL_URL_TEMPLATE = "https://img.youtube.com/vi/{video_id}/maxresdefault.jpg"
@@ -36,13 +44,36 @@ class YouTubeURL:
         if self._video_id is not None:
             return self._video_id
 
-        for pattern in self.PATTERNS:
-            match = re.search(pattern, self.url)
-            if match:
-                self._video_id = match.group(1)
-                return self._video_id
+        match = self.VIDEO_ID_PATTERN.match(self._find_video_id_part())
+        if match:
+            self._video_id = match.group()
 
-        return None
+        return self._video_id
+
+    def _find_video_id_part(self) -> str:
+        """Find the part of the URL that should hold the video ID.
+
+        Returns:
+            Text starting with the video ID, empty if this is not a YouTube video URL
+        """
+        has_scheme = re.match(r'https?://', self.url, re.IGNORECASE)
+        try:
+            parsed = urlparse(self.url if has_scheme else f"//{self.url}")
+        except ValueError:  # Malformed host, such as "https://[broken"
+            return ""
+
+        segments = parsed.path.strip("/").split("/")
+
+        if parsed.hostname in self.SHORT_URL_HOSTS:
+            return segments[0]
+
+        if parsed.hostname in self.YOUTUBE_HOSTS:
+            if segments == ["watch"]:
+                return parse_qs(parsed.query).get("v", [""])[0]
+            if segments[0] in self.VIDEO_PATHS and len(segments) > 1:
+                return segments[1]
+
+        return ""
 
     @property
     def is_youtube_url(self) -> bool:
