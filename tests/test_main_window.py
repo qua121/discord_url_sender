@@ -1,31 +1,46 @@
 """Tests for the main window, using real Tkinter widgets.
 
-They are skipped where tkinter or a display is not available.
+They are skipped where tkinter or a display is not available, unless the
+environment variable REQUIRE_GUI_TESTS is set (CI sets it).
 requests.post and the dialogs are always mocked.
 """
 import contextlib
 import io
 import json
+import os
+import runpy
 import threading
 import time
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
 try:
     import tkinter as tk
 except ImportError:
+    if os.environ.get("REQUIRE_GUI_TESTS"):
+        raise
     raise unittest.SkipTest("tkinter is not available")
 
 from test_behavior import INPUT, WEBHOOK_URL, make_presenter  # also adds src/ to sys.path
 from presentation.gui.main_window import MainWindow
 
+MAIN_PATH = Path(__file__).resolve().parent.parent / "src" / "main.py"
+
+
+def open_root():
+    """Open a root window, or skip the test if there is no display."""
+    try:
+        return tk.Tk()
+    except tk.TclError as error:
+        if os.environ.get("REQUIRE_GUI_TESTS"):
+            raise
+        raise unittest.SkipTest(f"no display: {error}")
+
 
 class MainWindowTestCase(unittest.TestCase):
     def setUp(self):
-        try:
-            self.root = tk.Tk()
-        except tk.TclError as error:
-            self.skipTest(f"no display: {error}")
+        self.root = open_root()
         self.addCleanup(self.destroy_root)
 
         self.post = self.start_patch("requests.post")
@@ -242,6 +257,23 @@ class SendInBackgroundTest(MainWindowTestCase):
         self.assertEqual(stderr.getvalue(), "")
         self.messagebox.showinfo.assert_not_called()
         self.messagebox.showerror.assert_not_called()
+
+
+class MainScriptTest(unittest.TestCase):
+    def test_starts_and_closes(self):
+        root = open_root()
+        titles = []
+
+        def close():
+            titles.append(root.title())
+            root.destroy()
+
+        root.after(100, close)
+        with patch("tkinter.Tk", return_value=root):
+            runpy.run_path(str(MAIN_PATH), run_name="__main__")
+
+        self.assertEqual(len(titles), 1)
+        self.assertRegex(titles[0], r"^Discord URL Sender v\d")
 
 
 if __name__ == "__main__":
