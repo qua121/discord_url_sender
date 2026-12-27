@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed / 修正
+- Treat any 2xx response as success, so a webhook URL with `?wait=true` no longer shows an error after posting / 2xx の応答をすべて成功として扱い、`?wait=true` 付きの Webhook URL で投稿後にエラーと表示されないように修正
+- Ignore spaces before and after the webhook URL and the channel URL / Webhook URL と Channel URL の前後の空白を無視するように修正
+
 ### Security / セキュリティ
 - Updated requests from 2.31.0 to 2.34.2 to fix known vulnerabilities / 既知の脆弱性を修正するため requests を 2.31.0 から 2.34.2 に更新
 

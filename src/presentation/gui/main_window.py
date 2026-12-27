@@ -190,7 +190,7 @@ class MainWindow:
             return None
 
         return {
-            "channel_url": self.channel_url_entry.get(),
+            "channel_url": self.channel_url_entry.get().strip(),
             "username": self.username_entry.get(),
             "embed_title": self.embed_title_entry.get(),
             "embed_description": self.embed_description_entry.get(),
@@ -219,7 +219,7 @@ class MainWindow:
             return
 
         success, message = self.presenter.send_message(
-            webhook_url=self.webhook_url_entry.get(),
+            webhook_url=self.webhook_url_entry.get().strip(),
             **message_input
         )
 

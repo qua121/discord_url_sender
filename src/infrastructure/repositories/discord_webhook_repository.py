@@ -35,6 +35,6 @@ class DiscordWebhookRepository(WebhookRepository):
             payload
         )
 
-        # Discord returns 204 No Content on success
-        success = status_code == 204
+        # Discord returns 204 No Content, or 200 with the message if ?wait=true is set
+        success = 200 <= status_code < 300
         return success, response_text, status_code
