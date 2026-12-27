@@ -3,7 +3,11 @@
 They are skipped where tkinter or a display is not available.
 requests.post and the dialogs are always mocked.
 """
+import contextlib
+import io
 import json
+import threading
+import time
 import unittest
 from unittest.mock import Mock, patch
 
@@ -22,16 +26,28 @@ class MainWindowTestCase(unittest.TestCase):
             self.root = tk.Tk()
         except tk.TclError as error:
             self.skipTest(f"no display: {error}")
-        self.addCleanup(self.root.destroy)
+        self.addCleanup(self.destroy_root)
 
         self.post = self.start_patch("requests.post")
         self.post.return_value = Mock(status_code=204, text="")
         self.messagebox = self.start_patch("presentation.gui.main_window.messagebox")
 
+        # Runs before the patches stop, so a send in progress never uses the real requests.post
+        self.addCleanup(self.join_threads)
+
         self.window = MainWindow(self.root, make_presenter())
         self.fill(self.window.webhook_url_entry, WEBHOOK_URL)
         self.fill(self.window.channel_url_entry, INPUT["channel_url"])
         self.fill_links(("Site", "https://example.com"))
+
+    def destroy_root(self):
+        with contextlib.suppress(tk.TclError):  # Already closed by the test
+            self.root.destroy()
+
+    def join_threads(self):
+        for thread in threading.enumerate():
+            if thread is not threading.current_thread():
+                thread.join(5)
 
     def start_patch(self, target):
         patcher = patch(target)
@@ -59,7 +75,17 @@ class MainWindowTestCase(unittest.TestCase):
         return None
 
     def send(self):
-        self.button("Send").invoke()
+        """Press Send and wait for the result."""
+        button = self.button("Send")
+        button.invoke()
+        self.wait_until(lambda: not button.instate(["disabled"]))
+
+    def wait_until(self, condition):
+        deadline = time.monotonic() + 5
+        while not condition():
+            self.assertLess(time.monotonic(), deadline, "timed out")
+            self.root.update()
+            time.sleep(0.005)
 
     def preview(self):
         self.button("Preview").invoke()
@@ -126,6 +152,96 @@ class HalfFilledLinkTest(MainWindowTestCase):
         self.messagebox.showerror.assert_called_once_with(
             "Error", "Message validation error: At least one link is required")
         self.post.assert_not_called()
+
+
+class SendInBackgroundTest(MainWindowTestCase):
+    def setUp(self):
+        super().setUp()
+        self.post_started = threading.Event()
+        self.respond = threading.Event()
+        self.addCleanup(self.respond.set)
+        self.post_threads = []
+        self.post.side_effect = self.slow_post
+
+    def slow_post(self, *args, **kwargs):
+        self.post_threads.append(threading.current_thread())
+        self.post_started.set()
+        self.respond.wait(1)
+        return Mock(status_code=204, text="")
+
+    def test_window_keeps_working_while_sending(self):
+        ticks = []
+
+        def tick():
+            ticks.append(self.respond.is_set())
+            self.root.after(10, tick)
+
+        self.root.after(10, tick)
+        button = self.button("Send")
+        button.invoke()
+        self.wait_until(lambda: self.post_started.is_set() and len(ticks) >= 3)
+
+        self.messagebox.showinfo.assert_not_called()
+        self.assertTrue(button.instate(["disabled"]))
+        button.invoke()
+        self.assertIn("https://example.com", self.preview())
+
+        dialog_threads = []
+        self.messagebox.showinfo.side_effect = (
+            lambda *args: dialog_threads.append(threading.current_thread()))
+        self.respond.set()
+        self.wait_until(lambda: dialog_threads)
+
+        self.messagebox.showinfo.assert_called_once_with("Success", "Message sent successfully!")
+        self.assertFalse(button.instate(["disabled"]))
+        self.assertEqual(button.cget("text"), "Send")
+        self.post.assert_called_once()
+        self.assertEqual(dialog_threads, [threading.main_thread()])
+        self.assertNotIn(threading.main_thread(), self.post_threads)
+
+    def test_can_send_again(self):
+        self.respond.set()
+        self.send()
+        self.send()
+        self.assertEqual(self.post.call_count, 2)
+        self.assertEqual(self.messagebox.showinfo.call_count, 2)
+
+    def test_unexpected_exception_is_shown(self):
+        self.post.side_effect = RuntimeError("boom")
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.send()
+        self.messagebox.showerror.assert_called_once_with(
+            "Error", "Unexpected error: RuntimeError('boom')")
+        self.assertIn("Traceback", stderr.getvalue())
+        self.assertFalse(self.button("Send").instate(["disabled"]))
+
+    def test_closing_the_window_while_sending(self):
+        closed = []
+
+        def close():
+            if not self.post_started.is_set():
+                self.root.after(10, close)
+                return
+            closed.append(self.respond.is_set())
+            self.root.destroy()
+            threading.Timer(0.1, self.respond.set).start()
+
+        self.root.after(0, self.button("Send").invoke)
+        self.root.after(10, close)
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.window.run()
+
+        # The next test's window would run timers left in this one, because they share a thread
+        for timer in self.root.tk.splitlist(self.root.tk.call("after", "info")):
+            self.root.tk.call("after", "cancel", timer)
+
+        # The window closed at once, and run() returned after the request finished
+        self.assertEqual(closed, [False])
+        self.assertTrue(self.respond.is_set())
+        self.assertFalse(self.post_threads[0].is_alive())
+        self.assertEqual(stderr.getvalue(), "")
+        self.messagebox.showinfo.assert_not_called()
+        self.messagebox.showerror.assert_not_called()
 
 
 if __name__ == "__main__":

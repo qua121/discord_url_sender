@@ -120,7 +120,7 @@ python src/main.py
    - 各リンクに名前とURLを入力
    - 「Remove」ボタンで不要なリンクを削除
 8. **Preview**: メッセージのJSONプレビューを表示
-9. **Send**: Discordにメッセージを送信
+9. **Send**: Discordにメッセージを送信（結果が出るまでボタンは無効になります）
 
 ## Discord Webhook URLの取得方法
 
