@@ -86,6 +86,9 @@ class MainWindowTestCase(unittest.TestCase):
         for (_, name_entry, url_entry), (name, url) in zip(self.window.link_entries, links):
             self.fill(name_entry, name)
             self.fill(url_entry, url)
+        for _, name_entry, url_entry in self.window.link_entries[len(links):]:
+            self.fill(name_entry, "")
+            self.fill(url_entry, "")
 
     def button(self, text, parent=None):
         for widget in (parent or self.root).winfo_children():
@@ -178,7 +181,7 @@ class SpaceAroundUrlTest(MainWindowTestCase):
                 self.assertEqual(self.post.call_args.kwargs["json"]["content"], expected)
 
 
-class HalfFilledLinkTest(MainWindowTestCase):
+class LinkErrorTest(MainWindowTestCase):
     CASES = [
         # Rows are counted as shown on the screen, including empty ones
         ([("ok", "https://example.com"), ("", ""), ("nameonly", " ")],
@@ -186,6 +189,11 @@ class HalfFilledLinkTest(MainWindowTestCase):
         ([("ok", "https://example.com"), (" ", "https://example.org")],
          "Link 2: Name cannot be empty"),
         ([("nameonly", "")], "Link 1: URL cannot be empty"),
+        ([("ok", "https://example.com"), ("", ""), ("broken", "https://"),
+          ("ok", "https://example.org")],
+         "Link 3: URL has no valid host name"),
+        ([("", ""), ("n" * 257, "https://example.com")],
+         "Link 2: Name must be 256 characters or fewer (now 257)"),
     ]
 
     def test_send_shows_error_and_does_not_post(self):

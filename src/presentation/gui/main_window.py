@@ -5,6 +5,7 @@ import tkinter as tk
 import traceback
 from tkinter import ttk, scrolledtext, messagebox
 from typing import Optional
+from domain.entities import Link
 from presentation.presenters.message_presenter import MessagePresenter
 
 try:
@@ -177,7 +178,8 @@ class MainWindow:
             list: List of (name, url) tuples
 
         Raises:
-            ValueError: If only the name or only the URL is filled in a row
+            ValueError: If a link is invalid. The number in the message is the row on the
+                screen, which includes the empty rows
         """
         links = []
         for row, (_, name_entry, url_entry) in enumerate(self.link_entries, start=1):
@@ -185,17 +187,16 @@ class MainWindow:
             url = url_entry.get().strip()
             if not name and not url:
                 continue
-            if not name:
-                raise ValueError(f"Link {row}: Name cannot be empty")
-            if not url:
-                raise ValueError(f"Link {row}: URL cannot be empty")
+            is_valid, error = Link(name=name, url=url).validate()
+            if not is_valid:
+                raise ValueError(f"Link {row}: {error}")
             links.append((name, url))
         return links
 
     def _read_message_input(self) -> Optional[dict]:
         """Read the message input shared by preview and send.
 
-        Shows an error dialog if the embed color is not a number or a link is half-filled.
+        Shows an error dialog if the embed color is not a number or a link is invalid.
 
         Returns:
             Keyword arguments for the presenter, None if the input is invalid
