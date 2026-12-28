@@ -179,6 +179,30 @@ class ValidationTest(unittest.TestCase):
             ("https://example.com/", (False, "Invalid Discord webhook URL format")),
             (WEBHOOK_URL.replace("https:", "http:"), (False, "Invalid Discord webhook URL format")),
         ]
+        for url in [
+            "https://ptb.discord.com/api/webhooks/1/dummy",
+            "https://canary.discord.com/api/webhooks/1/dummy",
+            "https://discordapp.com/api/webhooks/1/dummy",
+            "https://discord.com/api/v10/webhooks/1/dum-my_2",
+            f"{WEBHOOK_URL}/",
+            f"{WEBHOOK_URL}?wait=true&thread_id=2",
+        ]:
+            cases.append((url, (True, "")))
+        for url in [
+            "https://discord.com/api/webhooks/",
+            "https://discord.com/api/webhooks/1",
+            "https://discord.com/api/webhooks/1/",
+            "https://discord.com/api/webhooks/1/?wait=true",
+            "https://discord.com/api/webhooks/name/dummy",
+            "https://discord.com.example.com/api/webhooks/1/dummy",
+            "https://example.com/https://discord.com/api/webhooks/1/dummy",
+            "https://discord.com@example.com/api/webhooks/1/dummy",
+            "https://notdiscord.com/api/webhooks/1/dummy",
+            "https://discordxcom/api/webhooks/1/dummy",
+            f"{WEBHOOK_URL}\n{WEBHOOK_URL}",
+            f"{WEBHOOK_URL}\n",
+        ]:
+            cases.append((url, (False, "Invalid Discord webhook URL format")))
         for url, expected in cases:
             with self.subTest(url=url):
                 self.assertEqual(WebhookConfig(url).validate(), expected)
