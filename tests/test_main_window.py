@@ -5,6 +5,7 @@ environment variable REQUIRE_GUI_TESTS is set (CI sets it).
 requests.post and the dialogs are always mocked.
 """
 import contextlib
+import gc
 import io
 import json
 import os
@@ -29,7 +30,11 @@ MAIN_PATH = Path(__file__).resolve().parent.parent / "src" / "main.py"
 
 
 def open_root():
-    """Open a root window, or skip the test if there is no display."""
+    """Open a root window, or skip the test if there is no display.
+
+    Call gc.collect() after the test. Otherwise the garbage collector may free the
+    window in a later test's send thread, and Tcl aborts the whole process.
+    """
     try:
         return tk.Tk()
     except tk.TclError as error:
@@ -58,6 +63,8 @@ class MainWindowTestCase(unittest.TestCase):
     def destroy_root(self):
         with contextlib.suppress(tk.TclError):  # Already closed by the test
             self.root.destroy()
+        self.root = self.window = None
+        gc.collect()  # See open_root
 
     def join_threads(self):
         for thread in threading.enumerate():
@@ -261,6 +268,7 @@ class SendInBackgroundTest(MainWindowTestCase):
 
 class MainScriptTest(unittest.TestCase):
     def test_starts_and_closes(self):
+        self.addCleanup(gc.collect)  # See open_root
         root = open_root()
         titles = []
 
