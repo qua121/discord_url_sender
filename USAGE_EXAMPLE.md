@@ -150,6 +150,9 @@ https://discord.com/channels/1234567890/9876543210
 {
   "content": "https://discord.com/channels/1234567890/9876543210",
   "username": "公式リンク",
+  "allowed_mentions": {
+    "parse": []
+  },
   "embeds": [
     {
       "title": "公式リンクまとめ",

@@ -1,7 +1,7 @@
 """Discord message entity."""
 from dataclasses import dataclass, field
 from typing import ClassVar, List, Optional
-from .link import Link
+from .link import Link, find_url_error
 from ..value_objects.youtube_url import YouTubeURL
 
 
@@ -66,6 +66,8 @@ class DiscordMessage:
         return {
             "content": self.channel_url if self.channel_url else None,
             "username": self.username,
+            # This app sends links, so it never notifies anyone (@everyone, roles, users)
+            "allowed_mentions": {"parse": []},
             "embeds": [embed]
         }
 
@@ -78,6 +80,11 @@ class DiscordMessage:
         if not self.username or not self.username.strip():
             return False, "Username cannot be empty"
 
+        channel_url = self.channel_url.strip()  # Optional
+        error = find_url_error(channel_url) if channel_url else ""
+        if error:
+            return False, f"Channel URL {error}"
+
         if not self.embed_title or not self.embed_title.strip():
             return False, "Embed title cannot be empty"
 
@@ -86,7 +93,7 @@ class DiscordMessage:
 
         # Discord removes the spaces around each text before it checks the limits
         for label, text, limit in [
-            ("Channel URL", self.channel_url.strip(), self.MAX_CONTENT_LENGTH),
+            ("Channel URL", channel_url, self.MAX_CONTENT_LENGTH),
             ("Embed title", self.embed_title.strip(), self.MAX_TITLE_LENGTH),
             ("Embed description", self.embed_description.strip(), self.MAX_DESCRIPTION_LENGTH),
         ]:

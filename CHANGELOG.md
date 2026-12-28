@@ -24,6 +24,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Say when a message may have been posted although no answer arrived, and explain what to do for each send error instead of showing the whole response / 応答がなくても投稿された可能性があるときはそう伝え、送信エラーごとに次にすることを表示するように修正。Discord の応答は長いまま表示しない
 - Scroll the link list to an added or focused link, and let the mouse wheel move the list / 追加したリンクや入力中のリンクまで一覧が動き、マウスホイールでも動かせるように修正
 - Let `run.bat` start from any folder and with Miniconda, and stop with a message when conda or its environment is missing / `run.bat` をどのフォルダーからでも、Miniconda でも起動できるようにし、conda やその環境がないときは理由を表示して止まるように修正
+- Reject a Channel URL that is not a URL, and never notify anyone with mentions such as `@everyone` / URL でない Channel URL を拒否し、`@everyone` などのメンションで通知しないように修正
 
 ### Security / セキュリティ
 - Updated requests from 2.31.0 to 2.34.2 to fix known vulnerabilities / 既知の脆弱性を修正するため requests を 2.31.0 から 2.34.2 に更新

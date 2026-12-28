@@ -41,6 +41,7 @@ INPUT = {
 PAYLOAD = {
     "content": "https://discord.com/channels/1/2",
     "username": "公式リンク",
+    "allowed_mentions": {"parse": []},
     "embeds": [{
         "title": "まとめ",
         "description": "説明",
@@ -108,6 +109,16 @@ class ValidationTest(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertEqual(make_message(**changes).validate(), expected)
 
+    def test_channel_url_must_be_a_url(self):
+        for text in ["@everyone hi", "https://discord.com/channels/1/2 @everyone", "https://"]:
+            with self.subTest(text=text):
+                is_valid, error = make_message(channel_url=text).validate()
+                self.assertFalse(is_valid)
+                self.assertTrue(error.startswith("Channel URL "), error)
+        for text in ["", " ", " https://discord.com/channels/1/2 "]:
+            with self.subTest(text=text):
+                self.assertEqual(make_message(channel_url=text).validate(), (True, ""))
+
     def test_discord_limits(self):
         """Each limit is accepted at the exact value and rejected one above it."""
         url = "https://a.example/"
@@ -133,7 +144,7 @@ class ValidationTest(unittest.TestCase):
     def test_spaces_around_text_are_not_counted(self):
         """Discord removes them before it checks the limits."""
         message = make_message(
-            channel_url=f" {'c' * 2000} ",
+            channel_url=f" {'https://'.ljust(2000, 'c')} ",
             embed_title=f" {'t' * 256}\n",
             embed_description=f" {'d' * 4096} ",
             links=[Link(f" {'n' * 256} ", f"{'https://'.ljust(1024, 'x')} ")],
