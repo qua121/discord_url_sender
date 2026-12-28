@@ -21,6 +21,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Check Discord's limits (such as 25 links per message) before sending, and say what is over the limit / Discord の上限(1回に25リンクまでなど)を送信前に確かめ、何が超えているかを表示するように修正
 - Reject link URLs without a host name or with spaces or line breaks in them, accept `HTTPS://` in capitals, and show the row number in every link error / ホスト名のないリンクの URL と、途中に空白や改行のある URL を送信前にエラーにし、大文字の `HTTPS://` は受け付け、リンクのエラーすべてに何番目のリンクかを表示するように修正
 - Accept webhook URLs of Discord PTB, Canary and `discordapp.com`, and URLs with an API version, and reject URLs without an ID or a token / PTB 版、Canary 版、`discordapp.com` の Webhook URL と、API の版の番号が付いた URL を受け付け、ID かトークンのない URL を送信前にエラーにするように修正
+- Say when a message may have been posted although no answer arrived, and explain what to do for each send error instead of showing the whole response / 応答がなくても投稿された可能性があるときはそう伝え、送信エラーごとに次にすることを表示するように修正。Discord の応答は長いまま表示しない
 
 ### Security / セキュリティ
 - Updated requests from 2.31.0 to 2.34.2 to fix known vulnerabilities / 既知の脆弱性を修正するため requests を 2.31.0 から 2.34.2 に更新

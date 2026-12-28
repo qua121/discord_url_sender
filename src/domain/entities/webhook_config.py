@@ -12,7 +12,7 @@ class WebhookConfig:
     # with an API version such as /api/v10/. Options such as ?wait=true may follow.
     URL_PATTERN: ClassVar[re.Pattern] = re.compile(
         r"https://(?:(?:ptb\.|canary\.)?discord|discordapp)\.com"
-        r"/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9_-]+/?(?:\?\S*)?"
+        r"/api(?:/v[0-9]+)?/webhooks/[0-9]+/(?P<token>[A-Za-z0-9_-]+)/?(?:\?\S*)?"
     )
 
     webhook_url: str
@@ -30,3 +30,11 @@ class WebhookConfig:
             return False, "Invalid Discord webhook URL format"
 
         return True, ""
+
+    def hide_token(self, text: str) -> str:
+        """Hide the token of the webhook URL in a text that is shown to the user.
+
+        Anyone who knows the token can post to the channel.
+        """
+        match = self.URL_PATTERN.fullmatch(self.webhook_url)
+        return text.replace(match["token"], "***") if match else text

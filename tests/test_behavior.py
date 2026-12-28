@@ -4,8 +4,10 @@ Nothing is sent to Discord: requests.post is mocked, or the request goes to a lo
 """
 import json
 import os
+import socket
 import sys
 import threading
+import time
 import unittest
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
@@ -270,23 +272,62 @@ class SendTest(unittest.TestCase):
                                  (True, "Message sent successfully!"))
 
     def test_error_status(self, post):
+        url_error = "Check that the whole webhook URL is entered"
+        server_error = ("Wait a while, and check that the message is not in Discord "
+                        "before sending again")
         cases = [
-            (302, "Error (Status 302): body"),
-            (400, "Bad request: body"),
-            (404, "Webhook not found (may have been deleted)"),
-            (429, "Error (Status 429): body"),
-            (500, "Error (Status 500): body"),
+            (302, "body", "Error (Status 302): body"),
+            (400, "body", "Bad request: body"),
+            (401, "body", f"Discord did not accept the webhook. {url_error}"),
+            (404, "body", f"Webhook not found (may have been deleted). {url_error}"),
+            (429, '{"message": "x", "retry_after": 2.1, "global": false}',
+             "Too many messages. Wait 3 seconds before sending again"),
+            (429, "<html>", "Too many messages. Wait a while before sending again"),
+            (429, '{"retry_after": "soon"}',
+             "Too many messages. Wait a while before sending again"),
+            (429, "[]", "Too many messages. Wait a while before sending again"),
+            (500, "body", f"Discord server error (Status 500). {server_error}"),
+            (503, "<html>" * 1000, f"Discord server error (Status 503). {server_error}"),
         ]
-        for status, expected in cases:
-            with self.subTest(status=status):
-                post.return_value = Mock(status_code=status, text="body")
+        for status, body, expected in cases:
+            with self.subTest(status=status, body=body[:50]):
+                post.return_value = Mock(status_code=status, text=body)
                 self.assertEqual(self.send(), (False, expected))
 
+    def test_long_response_is_cut(self, post):
+        for status in [302, 400, 418]:
+            with self.subTest(status=status):
+                post.return_value = Mock(status_code=status, text="<p>\n  long  </p>\n" * 500)
+                _, message = self.send()
+                self.assertLess(len(message), 250)
+                self.assertNotIn("\n", message)
+                self.assertTrue(message.endswith("..."))
+
+    def test_webhook_token_is_not_shown(self, post):
+        token = "SecretToken_-" * 4
+        url = f"https://discord.com/api/webhooks/1/{token}"
+        for position in [0, 180, 195]:  # Also where the text is cut
+            with self.subTest(position=position):
+                post.return_value = Mock(status_code=400, text=f"{'x' * position}{url} {token}")
+                _, message = self.send(webhook_url=url)
+                self.assertNotIn("Secret", message)
+
+        for error in [requests.exceptions.InvalidURL(url), requests.exceptions.SSLError(url)]:
+            with self.subTest(error=type(error)):
+                post.side_effect = error
+                _, message = self.send(webhook_url=url)
+                self.assertNotIn("Secret", message)
+
     def test_request_exception(self, post):
+        maybe_posted = ("No answer from Discord. The message may have been posted, "
+                        "so check Discord before sending again")
+        not_posted = "Could not connect to Discord. Check your internet connection"
         cases = [
-            (requests.exceptions.Timeout(), "Error (Status 0): Request timeout"),
-            (requests.exceptions.ConnectionError(), "Error (Status 0): Connection error"),
-            (requests.exceptions.RequestException("x"), "Error (Status 0): Request error: x"),
+            (requests.exceptions.ReadTimeout(), maybe_posted),
+            (requests.exceptions.ConnectTimeout(), not_posted),
+            (requests.exceptions.ConnectionError(), maybe_posted),
+            (requests.exceptions.ChunkedEncodingError(), maybe_posted),
+            (requests.exceptions.InvalidURL("x"), "Request error (InvalidURL)"),
         ]
         for error, expected in cases:
             with self.subTest(error=error):
@@ -306,18 +347,24 @@ class SendTest(unittest.TestCase):
         post.assert_not_called()
 
 
-class RedirectTest(unittest.TestCase):
-    def test_redirect_is_an_error_and_not_followed(self):
-        received = []
+class LocalServerTest(unittest.TestCase):
+    """Real HTTP requests to a server on this computer."""
+
+    def setUp(self):
+        self.received = []
+        proxies = patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"})
+        proxies.start()
+        self.addCleanup(proxies.stop)
+
+    def serve(self, respond) -> str:
+        """Start a server that calls respond(handler) for each POST, and return its URL."""
+        received = self.received
 
         class Handler(BaseHTTPRequestHandler):
             def do_POST(self):
                 received.append(("POST", self.path))
                 self.rfile.read(int(self.headers["Content-Length"]))
-                self.send_response(302)
-                self.send_header("Location", "/elsewhere")
-                self.send_header("Content-Length", "0")
-                self.end_headers()
+                respond(self)
 
             def do_GET(self):
                 received.append(("GET", self.path))
@@ -334,13 +381,41 @@ class RedirectTest(unittest.TestCase):
         thread.start()
         self.addCleanup(thread.join)
         self.addCleanup(server.shutdown)
+        return f"http://127.0.0.1:{server.server_port}/webhook"
 
-        config = WebhookConfig(f"http://127.0.0.1:{server.server_port}/webhook")
-        with patch.dict(os.environ, {"NO_PROXY": "127.0.0.1", "no_proxy": "127.0.0.1"}):
-            result = DiscordWebhookRepository(DiscordClient()).send_message(config, make_message())
+    def test_redirect_is_an_error_and_not_followed(self):
+        def redirect(handler):
+            handler.send_response(302)
+            handler.send_header("Location", "/elsewhere")
+            handler.send_header("Content-Length", "0")
+            handler.end_headers()
+
+        config = WebhookConfig(self.serve(redirect))
+        result = DiscordWebhookRepository(DiscordClient()).send_message(config, make_message())
 
         self.assertEqual(result, (False, "", 302))
-        self.assertEqual(received, [("POST", "/webhook")])
+        self.assertEqual(self.received, [("POST", "/webhook")])
+
+    def test_no_answer_after_receiving_may_have_been_posted(self):
+        cases = [
+            ("late", lambda handler: time.sleep(0.6)),
+            ("disconnected", lambda handler: None),
+        ]
+        for name, respond in cases:
+            with self.subTest(name=name):
+                self.received.clear()
+                status, text = DiscordClient.post_webhook(self.serve(respond), {}, timeout=0.3)
+                self.assertEqual(status, 0)
+                self.assertIn("may have been posted", text)
+                self.assertEqual(len(self.received), 1)
+
+    def test_failure_to_connect_was_not_posted(self):
+        with socket.socket() as unused:
+            unused.bind(("127.0.0.1", 0))  # Not listening, so the connection is refused
+            url = f"http://127.0.0.1:{unused.getsockname()[1]}/webhook"
+            status, text = DiscordClient.post_webhook(url, {})
+        self.assertEqual((status, text),
+                         (0, "Could not connect to Discord. Check your internet connection"))
 
 
 class PresenterTest(unittest.TestCase):
