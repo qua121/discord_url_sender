@@ -211,7 +211,7 @@ main_window = MainWindow(root, message_presenter)
 ### End-to-End Tests（E2Eテスト）
 
 - 全層を統合したテスト
-- 実際のDiscord WebhookまたはMock Serverを使用
+- 実際のDiscord Webhookには送らず、`requests.post`のモックか、テスト用のローカルサーバーを使用
 
 ## まとめ
 

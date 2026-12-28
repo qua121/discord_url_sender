@@ -13,7 +13,7 @@ A GUI application for sending URL collections to Discord via webhooks, built wit
 
 - **GUI Interface**: Easy-to-use graphical interface for webhook operations
 - **Webhook URL Input**: Configure Discord webhook URLs
-- **Channel URL Support**: Optional channel URL mentions
+- **Channel URL Support**: Optional channel URL shown in the message text
 - **Dynamic Link Management**: Add and remove links dynamically
 - **Message Preview**: Preview JSON payload before sending
 - **Discord Integration**: Send formatted embed messages to Discord
@@ -93,7 +93,7 @@ For detailed architecture documentation, see [ARCHITECTURE.md](ARCHITECTURE.md) 
 ## Usage
 
 1. **Webhook URL**: Enter your Discord webhook URL from Server Settings → Integrations → Webhooks
-2. **Channel URL**: (Optional) Enter the channel URL where you want to mention
+2. **Channel URL**: (Optional) Enter a channel URL to show in the message text. The webhook decides where the message is posted; this does not change it
 3. **Username**: Bot display name
 4. **Embed Title**: Title for the embed message
 5. **Embed Description**: Description text
