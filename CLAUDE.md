@@ -25,6 +25,7 @@ CI(`.github/workflows/test.yml`)は main への push と PR で動く。Linux �
 - `MainWindow.run()` は、画面が閉じたあとも送信の終わりを待つ。待たずに終わると、Tkinter の部品が別スレッドで解放されて Python が落ちることがある。
 
 ## 守ること
+- 直すときは、先に失敗するテストを書き、失敗するのを確かめてから直す(テスト駆動)。画面の見た目など、テストにしにくいものは、確かめ方を PR に書く。
 - 依存の向きは presentation / infrastructure → use_cases → domain。domain に外部ライブラリを入れない。
 - テストや確認で、実際の Webhook に送らない。`requests.post` を差し替えるか、テスト用のローカルサーバーを使う。
 - 公開リポジトリなので、Webhook の URL、メールアドレス、パソコンのユーザー名を含むパスを、コード、コミット、issue、PR に書かない。コミットの作者は GitHub の noreply アドレスにする。
