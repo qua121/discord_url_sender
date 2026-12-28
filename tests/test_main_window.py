@@ -23,7 +23,7 @@ except ImportError:
         raise
     raise unittest.SkipTest("tkinter is not available")
 
-from test_behavior import INPUT, WEBHOOK_URL, make_presenter  # also adds src/ to sys.path
+from test_behavior import INPUT, PAYLOAD, WEBHOOK_URL, make_presenter  # also adds src/ to sys.path
 from presentation.gui.main_window import MainWindow
 
 MAIN_PATH = Path(__file__).resolve().parent.parent / "src" / "main.py"
@@ -112,6 +112,51 @@ class MainWindowTestCase(unittest.TestCase):
     def preview(self):
         self.button("Preview").invoke()
         return self.window.preview_text.get("1.0", tk.END)
+
+
+class InputTest(MainWindowTestCase):
+    def test_each_input_goes_to_its_place(self):
+        self.fill(self.window.username_entry, INPUT["username"])
+        self.fill(self.window.embed_title_entry, INPUT["embed_title"])
+        self.fill(self.window.embed_description_entry, INPUT["embed_description"])
+        self.fill(self.window.embed_color_entry, "123")
+        self.fill_links(*INPUT["links"])
+        expected = {**PAYLOAD, "embeds": [{**PAYLOAD["embeds"][0], "color": 123}]}
+
+        self.assertEqual(json.loads(self.preview()), expected)
+        self.send()
+        self.assertEqual(self.post.call_args.args, (WEBHOOK_URL,))
+        self.assertEqual(self.post.call_args.kwargs["json"], expected)
+
+    def test_color_must_be_a_number(self):
+        for text in ["", "red", "#58B9FF"]:
+            with self.subTest(text=text):
+                self.messagebox.reset_mock()
+                self.fill(self.window.embed_color_entry, text)
+                self.send()
+                self.messagebox.showerror.assert_called_once_with(
+                    "Error", "Embed color must be a valid number")
+                self.post.assert_not_called()
+
+
+class RemoveLinkTest(MainWindowTestCase):
+    def test_removed_link_is_not_sent(self):
+        self.fill_links(("a", "https://a.example"), ("b", "https://b.example"),
+                        ("c", "https://c.example"))
+        row_frame = self.window.link_entries[1][0]
+        self.button("Remove", row_frame).invoke()
+
+        self.assertFalse(row_frame.winfo_exists())
+        self.send()
+        fields = self.post.call_args.kwargs["json"]["embeds"][0]["fields"]
+        self.assertEqual([field["name"] for field in fields], ["a", "c"])
+
+    def test_last_link_cannot_be_removed(self):
+        self.button("Remove").invoke()
+        self.messagebox.showwarning.assert_called_once_with(
+            "Warning", "At least one link is required")
+        self.assertEqual(len(self.window.link_entries), 1)
+        self.assertTrue(self.window.link_entries[0][0].winfo_exists())
 
 
 class SpaceAroundUrlTest(MainWindowTestCase):
