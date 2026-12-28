@@ -125,6 +125,19 @@ class ValidationTest(unittest.TestCase):
                 self.assertEqual(make_message(**changes(limit)).validate(), (True, ""))
                 self.assertEqual(make_message(**changes(limit + 1)).validate(), (False, error))
 
+    def test_spaces_around_text_are_not_counted(self):
+        """Discord removes them before it checks the limits."""
+        message = make_message(
+            embed_title=f" {'t' * 256}\n",
+            embed_description=f" {'d' * 4096} ",
+            links=[Link(f" {'n' * 256} ", f"{'https://'.ljust(1024, 'x')} ")],
+        )
+        self.assertEqual(message.validate(), (True, ""))
+
+        total = make_message(embed_title="t", embed_description=" " * 3000,
+                             links=[Link("a", "https://".ljust(1000, "x"))] * 5)
+        self.assertEqual(total.validate(), (True, ""))
+
     def test_discord_limits_of_a_link(self):
         cases = [
             (lambda n: Link("n" * n, "https://a"), 256,

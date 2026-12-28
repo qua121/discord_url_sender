@@ -37,9 +37,10 @@ class Link:
         if not self.url.startswith(("http://", "https://")):
             return False, "Link URL must start with http:// or https://"
 
+        # Discord removes the spaces around each text before it checks the limits
         for label, text, limit in [
-            ("Link name", self.name, self.MAX_NAME_LENGTH),
-            ("Link URL", self.url, self.MAX_URL_LENGTH),
+            ("Link name", self.name.strip(), self.MAX_NAME_LENGTH),
+            ("Link URL", self.url.strip(), self.MAX_URL_LENGTH),
         ]:
             if len(text) > limit:
                 return False, f"{label} must be {limit} characters or fewer (now {len(text)})"
