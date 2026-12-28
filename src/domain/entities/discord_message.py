@@ -1,6 +1,6 @@
 """Discord message entity."""
 from dataclasses import dataclass, field
-from typing import List, Optional
+from typing import ClassVar, List, Optional
 from .link import Link
 from ..value_objects.youtube_url import YouTubeURL
 
@@ -8,6 +8,12 @@ from ..value_objects.youtube_url import YouTubeURL
 @dataclass
 class DiscordMessage:
     """Represents a Discord message with embeds."""
+
+    # Limits of an embed in the Discord API
+    MAX_TITLE_LENGTH: ClassVar[int] = 256
+    MAX_DESCRIPTION_LENGTH: ClassVar[int] = 4096
+    MAX_LINKS: ClassVar[int] = 25
+    MAX_EMBED_LENGTH: ClassVar[int] = 6000
 
     username: str
     channel_url: str
@@ -77,12 +83,31 @@ class DiscordMessage:
         if self.embed_color < 0 or self.embed_color > 16777215:
             return False, "Embed color must be between 0 and 16777215"
 
+        # Discord removes the spaces around each text before it checks the limits
+        for label, text, limit in [
+            ("Embed title", self.embed_title.strip(), self.MAX_TITLE_LENGTH),
+            ("Embed description", self.embed_description.strip(), self.MAX_DESCRIPTION_LENGTH),
+        ]:
+            if len(text) > limit:
+                return False, f"{label} must be {limit} characters or fewer (now {len(text)})"
+
         if not self.links:
             return False, "At least one link is required"
+
+        if len(self.links) > self.MAX_LINKS:
+            return False, f"A message can have up to {self.MAX_LINKS} links (now {len(self.links)})"
 
         for link in self.links:
             is_valid, error = link.validate()
             if not is_valid:
                 return False, error
+
+        texts = [self.embed_title, self.embed_description]
+        for link in self.links:
+            texts += [link.name, link.url]
+        total = sum(len(text.strip()) for text in texts)
+        if total > self.MAX_EMBED_LENGTH:
+            return False, (f"Title, description and links must be {self.MAX_EMBED_LENGTH} "
+                           f"characters or fewer in total (now {total})")
 
         return True, ""
