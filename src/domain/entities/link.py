@@ -1,10 +1,15 @@
 """Link entity representing a URL with name and value."""
 from dataclasses import dataclass
+from typing import ClassVar
 
 
 @dataclass
 class Link:
     """Represents a link with a name and URL."""
+
+    # Limits of an embed field in the Discord API
+    MAX_NAME_LENGTH: ClassVar[int] = 256
+    MAX_URL_LENGTH: ClassVar[int] = 1024
 
     name: str
     url: str
@@ -31,5 +36,12 @@ class Link:
 
         if not self.url.startswith(("http://", "https://")):
             return False, "Link URL must start with http:// or https://"
+
+        for label, text, limit in [
+            ("Link name", self.name, self.MAX_NAME_LENGTH),
+            ("Link URL", self.url, self.MAX_URL_LENGTH),
+        ]:
+            if len(text) > limit:
+                return False, f"{label} must be {limit} characters or fewer (now {len(text)})"
 
         return True, ""

@@ -105,6 +105,38 @@ class ValidationTest(unittest.TestCase):
             with self.subTest(changes=changes):
                 self.assertEqual(make_message(**changes).validate(), expected)
 
+    def test_discord_limits(self):
+        """Each limit is accepted at the exact value and rejected one above it."""
+        url = "https://a.example/"
+        cases = [
+            ("title", lambda n: {"embed_title": "t" * n}, 256,
+             "Embed title must be 256 characters or fewer (now 257)"),
+            ("description", lambda n: {"embed_description": "d" * n}, 4096,
+             "Embed description must be 4096 characters or fewer (now 4097)"),
+            ("links", lambda n: {"links": [Link("a", url)] * n}, 25,
+             "A message can have up to 25 links (now 26)"),
+            ("total", lambda n: {"embed_title": "t", "embed_description": "",
+                                 "links": [Link("n" * 176, url.ljust(1024, "x"))] * 4
+                                 + [Link("n" * (n - 5801), url.ljust(1000, "x"))]}, 6000,
+             "Title, description and links must be 6000 characters or fewer in total (now 6001)"),
+        ]
+        for name, changes, limit, error in cases:
+            with self.subTest(name=name):
+                self.assertEqual(make_message(**changes(limit)).validate(), (True, ""))
+                self.assertEqual(make_message(**changes(limit + 1)).validate(), (False, error))
+
+    def test_discord_limits_of_a_link(self):
+        cases = [
+            (lambda n: Link("n" * n, "https://a"), 256,
+             "Link name must be 256 characters or fewer (now 257)"),
+            (lambda n: Link("a", "https://".ljust(n, "x")), 1024,
+             "Link URL must be 1024 characters or fewer (now 1025)"),
+        ]
+        for make_link, limit, error in cases:
+            with self.subTest(error=error):
+                self.assertEqual(make_link(limit).validate(), (True, ""))
+                self.assertEqual(make_link(limit + 1).validate(), (False, error))
+
     def test_link(self):
         cases = [
             (Link("a", "http://a"), (True, "")),
