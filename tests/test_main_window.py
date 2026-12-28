@@ -14,6 +14,7 @@ import threading
 import time
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 try:
@@ -160,6 +161,86 @@ class RemoveLinkTest(MainWindowTestCase):
             "Warning", "At least one link is required")
         self.assertEqual(len(self.window.link_entries), 1)
         self.assertTrue(self.window.link_entries[0][0].winfo_exists())
+
+
+class ScrollLinksTest(MainWindowTestCase):
+    def setUp(self):
+        super().setUp()
+        self.canvas = self.window.links_canvas
+        self.root.update()
+
+    def add_links(self, count):
+        for _ in range(count):
+            self.button("Add Link").invoke()
+        self.root.update()
+
+    def is_visible(self, widget):
+        top = widget.winfo_rooty() - self.canvas.winfo_rooty()
+        bottom = top + widget.winfo_height()
+        return -1 <= top and bottom <= self.canvas.winfo_height() + 1  # 1 pixel for rounding
+
+    def wheel(self, widget, direction):
+        """Turn the wheel over a widget: 1 is down, -1 is up."""
+        if self.root.tk.call("tk", "windowingsystem") == "x11" and tk.TkVersion < 8.7:
+            widget.event_generate("<Button-5>" if direction > 0 else "<Button-4>")
+        else:
+            widget.event_generate("<MouseWheel>", delta=-120 * direction)
+        self.root.update()
+
+    def test_added_link_is_shown(self):
+        for _ in range(12):
+            self.add_links(1)
+            self.assertEqual(self.canvas.yview()[1], 1.0)
+            self.assertTrue(self.is_visible(self.window.link_entries[-1][1]))
+
+    def test_wheel_moves_the_list(self):
+        self.add_links(15)
+        row_frame, name_entry, _ = self.window.link_entries[0]
+        for widget in [self.canvas, self.window.links_frame, row_frame, name_entry,
+                       self.button("Remove", row_frame)]:
+            with self.subTest(widget=widget.winfo_class()):
+                self.canvas.yview_moveto(0)
+                self.wheel(widget, 1)
+                moved = self.canvas.yview()[0]
+                self.assertGreater(moved, 0)
+                self.assertLess(moved, 0.5)
+                self.wheel(widget, -1)
+                self.assertEqual(self.canvas.yview()[0], 0)
+
+    def test_wheel_does_nothing_when_all_links_are_visible(self):
+        top = self.window.links_frame.winfo_rooty()
+        for direction in [1, -1]:
+            self.wheel(self.canvas, direction)
+            self.assertEqual(self.window.links_frame.winfo_rooty(), top)
+
+    def test_focused_link_is_shown(self):
+        self.add_links(15)
+        for index in [0, 15, 7]:
+            with self.subTest(index=index):
+                name_entry = self.window.link_entries[index][1]
+                # Generated instead of focus_force(), which needs a window manager
+                name_entry.event_generate("<FocusIn>")
+                self.root.update()
+                self.assertTrue(self.is_visible(name_entry))
+
+    def test_wheel_distance_on_each_system(self):
+        def event(num="??", delta=0):
+            return SimpleNamespace(num=num, delta=delta)
+
+        cases = [
+            ("win32", 8.6, event(delta=-120), 45),
+            ("win32", 8.6, event(delta=240), -90),
+            ("win32", 8.6, event(delta=-40), 15),  # Precise touchpad
+            ("x11", 8.6, event(num=4), -45),
+            ("x11", 8.6, event(num=5), 45),
+            ("x11", 9.0, event(delta=-120), 45),
+            ("aqua", 8.6, event(delta=-1), 15),
+            ("aqua", 8.6, event(delta=3), -45),
+            ("aqua", 9.0, event(delta=-120), 45),
+        ]
+        for system, version, wheel, expected in cases:
+            with self.subTest(system=system, version=version, wheel=wheel):
+                self.assertEqual(MainWindow._wheel_pixels(wheel, system, version), expected)
 
 
 class SpaceAroundUrlTest(MainWindowTestCase):
