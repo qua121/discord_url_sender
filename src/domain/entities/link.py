@@ -5,6 +5,28 @@ from typing import ClassVar
 from urllib.parse import urlsplit
 
 
+def find_url_error(url: str) -> str:
+    """Say what is wrong with a URL, to follow the name of its input field.
+
+    Args:
+        url: URL without spaces around it
+
+    Returns:
+        str: Error, empty if the URL can be used
+    """
+    if not url.lower().startswith(("http://", "https://")):
+        return "must start with http:// or https://"
+
+    if re.search(r"\s", url):
+        return "cannot contain spaces or line breaks"
+
+    try:
+        host = urlsplit(url).hostname
+    except ValueError:  # Malformed host, such as "https://[broken"
+        host = None
+    return "" if host else "has no valid host name"
+
+
 @dataclass
 class Link:
     """Represents a link with a name and URL."""
@@ -37,18 +59,9 @@ class Link:
             return False, "URL cannot be empty"
 
         url = self.url.strip()
-        if not url.lower().startswith(("http://", "https://")):
-            return False, "URL must start with http:// or https://"
-
-        if re.search(r"\s", url):
-            return False, "URL cannot contain spaces or line breaks"
-
-        try:
-            host = urlsplit(url).hostname
-        except ValueError:  # Malformed host, such as "https://[broken"
-            host = None
-        if not host:
-            return False, "URL has no valid host name"
+        error = find_url_error(url)
+        if error:
+            return False, f"URL {error}"
 
         # Discord removes the spaces around each text before it checks the limits
         for label, text, limit in [
