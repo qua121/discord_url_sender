@@ -19,6 +19,8 @@ class MainWindow:
     """Main application window."""
 
     SEND_POLL_INTERVAL_MS = 50
+    WHEEL_STEP_PIXELS = 45
+    LINKS_WHEEL_TAG = "LinksWheel"
 
     def __init__(self, root: tk.Tk, presenter: MessagePresenter):
         """Initialize main window.
@@ -99,9 +101,10 @@ class MainWindow:
         row += 1
 
         # Create canvas and scrollbar for links
-        canvas = tk.Canvas(links_container, height=150)
+        canvas = self.links_canvas = tk.Canvas(links_container, height=150)
         scrollbar = ttk.Scrollbar(links_container, orient="vertical", command=canvas.yview)
         self.links_frame = ttk.Frame(canvas)
+        self._bind_wheel(canvas, self.links_frame)
 
         self.links_frame.bind(
             "<Configure>",
@@ -118,8 +121,58 @@ class MainWindow:
         self._add_link_entry()
 
         # Add link button
-        ttk.Button(parent, text="Add Link", command=self._add_link_entry).grid(row=row, column=0, columnspan=2, pady=5)
+        ttk.Button(parent, text="Add Link", command=self._add_and_show_link).grid(row=row, column=0, columnspan=2, pady=5)
         return row + 1
+
+    def _bind_wheel(self, *widgets):
+        """Let the mouse wheel move the link list while the pointer is over the widgets."""
+        events = ["<MouseWheel>"]
+        if self.root.tk.call("tk", "windowingsystem") == "x11":
+            events += ["<Button-4>", "<Button-5>"]
+        for event in events:
+            self.root.bind_class(self.LINKS_WHEEL_TAG, event, self._on_links_wheel)
+        # The wheel event goes only to the widget under the pointer, not to its parents
+        for widget in widgets:
+            widget.bindtags(widget.bindtags() + (self.LINKS_WHEEL_TAG,))
+
+    def _on_links_wheel(self, event):
+        """Move the link list by the wheel."""
+        system = self.root.tk.call("tk", "windowingsystem")
+        self._scroll_links(self._wheel_pixels(event, system, tk.TkVersion))
+
+    @classmethod
+    def _wheel_pixels(cls, event, windowing_system: str, tk_version: float) -> float:
+        """Convert a wheel event to a distance in pixels, positive for down.
+
+        One step of the wheel is 120 in event.delta, except on X11 (buttons 4 and 5) and
+        macOS (small numbers) before Tk 8.7.
+        """
+        if event.num in (4, 5):
+            return cls.WHEEL_STEP_PIXELS if event.num == 5 else -cls.WHEEL_STEP_PIXELS
+        if windowing_system == "aqua" and tk_version < 8.7:
+            return -event.delta * 15
+        return -event.delta / 120 * cls.WHEEL_STEP_PIXELS
+
+    def _scroll_links(self, pixels: float):
+        """Move the link list down (or up, if negative), unless all links are visible."""
+        top, bottom = self.links_canvas.yview()
+        if (top, bottom) != (0, 1):
+            self.links_canvas.yview_moveto(top + pixels / self.links_frame.winfo_height())
+
+    def _show_link(self, row_frame: ttk.Frame):
+        """Move the link list just enough to show the whole row."""
+        top = row_frame.winfo_rooty() - self.links_canvas.winfo_rooty()
+        below = top + row_frame.winfo_height() - self.links_canvas.winfo_height()
+        if top < 0:
+            self._scroll_links(top)
+        elif below > 0:
+            self._scroll_links(below)
+
+    def _add_and_show_link(self):
+        """Add a new link entry row and move the list to it."""
+        self._add_link_entry()
+        self.root.update_idletasks()  # The list gets its new height here
+        self.links_canvas.yview_moveto(1)
 
     def _create_action_buttons(self, parent: ttk.Frame, row: int) -> int:
         """Create the preview and send buttons."""
@@ -144,12 +197,14 @@ class MainWindow:
         row_frame.pack(fill=tk.X, pady=2)
 
         # Link name
-        ttk.Label(row_frame, text="Name:", width=10).pack(side=tk.LEFT, padx=2)
+        name_label = ttk.Label(row_frame, text="Name:", width=10)
+        name_label.pack(side=tk.LEFT, padx=2)
         name_entry = ttk.Entry(row_frame, width=20)
         name_entry.pack(side=tk.LEFT, padx=2)
 
         # Link URL
-        ttk.Label(row_frame, text="URL:", width=5).pack(side=tk.LEFT, padx=2)
+        url_label = ttk.Label(row_frame, text="URL:", width=5)
+        url_label.pack(side=tk.LEFT, padx=2)
         url_entry = ttk.Entry(row_frame, width=40)
         url_entry.pack(side=tk.LEFT, padx=2)
 
@@ -160,6 +215,10 @@ class MainWindow:
             command=lambda: self._remove_link_entry(row_frame, name_entry, url_entry)
         )
         remove_btn.pack(side=tk.LEFT, padx=2)
+
+        self._bind_wheel(row_frame, name_label, name_entry, url_label, url_entry, remove_btn)
+        for widget in (name_entry, url_entry, remove_btn):
+            widget.bind("<FocusIn>", lambda e: self._show_link(row_frame))
 
         # Store reference
         self.link_entries.append((row_frame, name_entry, url_entry))
