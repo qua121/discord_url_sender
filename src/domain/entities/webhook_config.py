@@ -1,10 +1,19 @@
 """Webhook configuration entity."""
+import re
 from dataclasses import dataclass
+from typing import ClassVar
 
 
 @dataclass
 class WebhookConfig:
     """Represents Discord webhook configuration."""
+
+    # https://discord.com/api/webhooks/{id}/{token}, also on the other Discord hosts and
+    # with an API version such as /api/v10/. Options such as ?wait=true may follow.
+    URL_PATTERN: ClassVar[re.Pattern] = re.compile(
+        r"https://(?:(?:ptb\.|canary\.)?discord|discordapp)\.com"
+        r"/api(?:/v[0-9]+)?/webhooks/[0-9]+/[A-Za-z0-9_-]+/?(?:\?\S*)?"
+    )
 
     webhook_url: str
 
@@ -17,7 +26,7 @@ class WebhookConfig:
         if not self.webhook_url or not self.webhook_url.strip():
             return False, "Webhook URL cannot be empty"
 
-        if not self.webhook_url.startswith("https://discord.com/api/webhooks/"):
+        if not self.URL_PATTERN.fullmatch(self.webhook_url):
             return False, "Invalid Discord webhook URL format"
 
         return True, ""
