@@ -290,6 +290,15 @@ class SendInBackgroundTest(MainWindowTestCase):
         self.assertIn("Traceback", stderr.getvalue())
         self.assertFalse(self.button("Send").instate(["disabled"]))
 
+    def test_unexpected_exception_does_not_show_the_token(self):
+        self.fill(self.window.webhook_url_entry, f"{WEBHOOK_URL}SecretToken")
+        self.post.side_effect = RuntimeError(f"{WEBHOOK_URL}SecretToken")
+        with contextlib.redirect_stderr(io.StringIO()) as stderr:
+            self.send()
+        self.assertNotIn("SecretToken", self.messagebox.showerror.call_args.args[1])
+        self.assertIn("Traceback", stderr.getvalue())
+        self.assertNotIn("SecretToken", stderr.getvalue())
+
     def test_closing_the_window_while_sending(self):
         closed = []
 

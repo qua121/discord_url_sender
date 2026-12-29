@@ -1,11 +1,12 @@
 """Main window for Discord URL Sender application."""
 import queue
+import sys
 import threading
 import tkinter as tk
 import traceback
 from tkinter import ttk, scrolledtext, messagebox
 from typing import Optional
-from domain.entities import Link
+from domain.entities import Link, WebhookConfig
 from presentation.presenters.message_presenter import MessagePresenter
 
 try:
@@ -263,8 +264,9 @@ class MainWindow:
         try:
             result = presenter.send_message(**message_input)
         except Exception as error:
-            traceback.print_exc()
-            result = False, f"Unexpected error: {error!r}"
+            hide_token = WebhookConfig(message_input["webhook_url"]).hide_token
+            print(hide_token(traceback.format_exc()), file=sys.stderr)
+            result = False, hide_token(f"Unexpected error: {error!r}")
         results.put(result)
 
     def _wait_for_send_result(self, results: queue.Queue):

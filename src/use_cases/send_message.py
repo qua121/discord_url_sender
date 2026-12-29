@@ -1,10 +1,14 @@
 """Send message use case."""
+import json
+import math
 from domain.entities import WebhookConfig, DiscordMessage
 from domain.repositories.webhook_repository import WebhookRepository
 
 
 class SendMessageUseCase:
     """Use case for sending Discord messages via webhook."""
+
+    MAX_RESPONSE_LENGTH = 200
 
     def __init__(self, webhook_repository: WebhookRepository):
         """Initialize use case with repository.
@@ -45,11 +49,38 @@ class SendMessageUseCase:
         )
 
         if not success:
-            if status_code == 404:
-                return False, "Webhook not found (may have been deleted)"
-            elif status_code == 400:
-                return False, f"Bad request: {response_text}"
-            else:
-                return False, f"Error (Status {status_code}): {response_text}"
+            # Hide the token before the text is cut, or a part of it could remain
+            return False, self._describe_error(status_code, webhook_config.hide_token(response_text))
 
         return True, "Message sent successfully!"
+
+    def _describe_error(self, status_code: int, response_text: str) -> str:
+        """Explain what went wrong and what to do next."""
+        if status_code == 0:  # No response; the text already explains the error
+            return response_text
+        if status_code == 401:
+            return ("Discord did not accept the webhook. "
+                    "Check that the whole webhook URL is entered")
+        if status_code == 404:
+            return ("Webhook not found (may have been deleted). "
+                    "Check that the whole webhook URL is entered")
+        if status_code == 429:
+            return f"Too many messages. Wait {self._read_wait_time(response_text)} before sending again"
+        if status_code >= 500:
+            return (f"Discord server error (Status {status_code}). Wait a while, and check that "
+                    "the message is not in Discord before sending again")
+
+        text = " ".join(response_text.split())
+        if len(text) > self.MAX_RESPONSE_LENGTH:
+            text = text[:self.MAX_RESPONSE_LENGTH] + "..."
+        if status_code == 400:
+            return f"Bad request: {text}"
+        return f"Error (Status {status_code}): {text}"
+
+    @staticmethod
+    def _read_wait_time(response_text: str) -> str:
+        """Read the wait time from the JSON that Discord returns with status 429."""
+        try:
+            return f"{math.ceil(json.loads(response_text)['retry_after'])} seconds"
+        except (ValueError, TypeError, KeyError, OverflowError):
+            return "a while"

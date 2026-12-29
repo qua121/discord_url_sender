@@ -187,7 +187,10 @@ Message sent successfully!
 
 **エラー時**:
 - バリデーションエラー: 入力内容を確認
-- Webhook not found: Webhook URLを確認
+- Webhook not found、Discord did not accept the webhook: Webhook URLを確認
+- Too many messages: 表示された秒数だけ待ってから送り直す
+- No answer from Discord: 投稿されていることがあるので、送り直す前にDiscordを確認
+- Discord server error: 時間をおき、Discordに投稿がないことを確認してから送り直す
 - その他のエラー: エラーメッセージを確認
 
 ## トラブルシューティング
