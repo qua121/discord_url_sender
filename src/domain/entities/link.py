@@ -1,6 +1,8 @@
 """Link entity representing a URL with name and value."""
+import re
 from dataclasses import dataclass
 from typing import ClassVar
+from urllib.parse import urlsplit
 
 
 @dataclass
@@ -29,18 +31,29 @@ class Link:
             tuple: (is_valid, error_message)
         """
         if not self.name or not self.name.strip():
-            return False, "Link name cannot be empty"
+            return False, "Name cannot be empty"
 
         if not self.url or not self.url.strip():
-            return False, "Link URL cannot be empty"
+            return False, "URL cannot be empty"
 
-        if not self.url.startswith(("http://", "https://")):
-            return False, "Link URL must start with http:// or https://"
+        url = self.url.strip()
+        if not url.lower().startswith(("http://", "https://")):
+            return False, "URL must start with http:// or https://"
+
+        if re.search(r"\s", url):
+            return False, "URL cannot contain spaces or line breaks"
+
+        try:
+            host = urlsplit(url).hostname
+        except ValueError:  # Malformed host, such as "https://[broken"
+            host = None
+        if not host:
+            return False, "URL has no valid host name"
 
         # Discord removes the spaces around each text before it checks the limits
         for label, text, limit in [
-            ("Link name", self.name.strip(), self.MAX_NAME_LENGTH),
-            ("Link URL", self.url.strip(), self.MAX_URL_LENGTH),
+            ("Name", self.name.strip(), self.MAX_NAME_LENGTH),
+            ("URL", url, self.MAX_URL_LENGTH),
         ]:
             if len(text) > limit:
                 return False, f"{label} must be {limit} characters or fewer (now {len(text)})"

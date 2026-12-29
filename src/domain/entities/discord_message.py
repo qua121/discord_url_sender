@@ -9,7 +9,8 @@ from ..value_objects.youtube_url import YouTubeURL
 class DiscordMessage:
     """Represents a Discord message with embeds."""
 
-    # Limits of an embed in the Discord API
+    # Limits of a message and its embed in the Discord API
+    MAX_CONTENT_LENGTH: ClassVar[int] = 2000
     MAX_TITLE_LENGTH: ClassVar[int] = 256
     MAX_DESCRIPTION_LENGTH: ClassVar[int] = 4096
     MAX_LINKS: ClassVar[int] = 25
@@ -85,6 +86,7 @@ class DiscordMessage:
 
         # Discord removes the spaces around each text before it checks the limits
         for label, text, limit in [
+            ("Channel URL", self.channel_url.strip(), self.MAX_CONTENT_LENGTH),
             ("Embed title", self.embed_title.strip(), self.MAX_TITLE_LENGTH),
             ("Embed description", self.embed_description.strip(), self.MAX_DESCRIPTION_LENGTH),
         ]:
@@ -97,10 +99,10 @@ class DiscordMessage:
         if len(self.links) > self.MAX_LINKS:
             return False, f"A message can have up to {self.MAX_LINKS} links (now {len(self.links)})"
 
-        for link in self.links:
+        for number, link in enumerate(self.links, start=1):
             is_valid, error = link.validate()
             if not is_valid:
-                return False, error
+                return False, f"Link {number}: {error}"
 
         texts = [self.embed_title, self.embed_description]
         for link in self.links:

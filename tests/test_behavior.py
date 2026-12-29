@@ -100,7 +100,7 @@ class ValidationTest(unittest.TestCase):
             ({"embed_color": 16777216}, (False, "Embed color must be between 0 and 16777215")),
             ({"links": []}, (False, "At least one link is required")),
             ({"links": [Link("a", "https://a"), Link("", "https://b")]},
-             (False, "Link name cannot be empty")),
+             (False, "Link 2: Name cannot be empty")),
         ]
         for changes, expected in cases:
             with self.subTest(changes=changes):
@@ -114,6 +114,8 @@ class ValidationTest(unittest.TestCase):
              "Embed title must be 256 characters or fewer (now 257)"),
             ("description", lambda n: {"embed_description": "d" * n}, 4096,
              "Embed description must be 4096 characters or fewer (now 4097)"),
+            ("channel url", lambda n: {"channel_url": "https://".ljust(n, "x")}, 2000,
+             "Channel URL must be 2000 characters or fewer (now 2001)"),
             ("links", lambda n: {"links": [Link("a", url)] * n}, 25,
              "A message can have up to 25 links (now 26)"),
             ("total", lambda n: {"embed_title": "t", "embed_description": "",
@@ -129,6 +131,7 @@ class ValidationTest(unittest.TestCase):
     def test_spaces_around_text_are_not_counted(self):
         """Discord removes them before it checks the limits."""
         message = make_message(
+            channel_url=f" {'c' * 2000} ",
             embed_title=f" {'t' * 256}\n",
             embed_description=f" {'d' * 4096} ",
             links=[Link(f" {'n' * 256} ", f"{'https://'.ljust(1024, 'x')} ")],
@@ -142,9 +145,9 @@ class ValidationTest(unittest.TestCase):
     def test_discord_limits_of_a_link(self):
         cases = [
             (lambda n: Link("n" * n, "https://a"), 256,
-             "Link name must be 256 characters or fewer (now 257)"),
+             "Name must be 256 characters or fewer (now 257)"),
             (lambda n: Link("a", "https://".ljust(n, "x")), 1024,
-             "Link URL must be 1024 characters or fewer (now 1025)"),
+             "URL must be 1024 characters or fewer (now 1025)"),
         ]
         for make_link, limit, error in cases:
             with self.subTest(error=error):
@@ -154,10 +157,17 @@ class ValidationTest(unittest.TestCase):
     def test_link(self):
         cases = [
             (Link("a", "http://a"), (True, "")),
-            (Link(" ", "https://a"), (False, "Link name cannot be empty")),
-            (Link("a", " "), (False, "Link URL cannot be empty")),
-            (Link("a", "ftp://a"), (False, "Link URL must start with http:// or https://")),
+            (Link(" ", "https://a"), (False, "Name cannot be empty")),
+            (Link("a", " "), (False, "URL cannot be empty")),
+            (Link("a", "HTTPS://Example.com/a?b=c#d"), (True, "")),
+            (Link("a", "https://日本語.example/パス"), (True, "")),
+            (Link("a", "ftp://a"), (False, "URL must start with http:// or https://")),
         ]
+        for url in ["https://", "https:///path", "https://?q", "https://:80", "https://[broken"]:
+            cases.append((Link("a", url), (False, "URL has no valid host name")))
+        for url in ["https://exa mple.com", "https://a.example\nhttps://b.example",
+                    "https://a.example/\u3000b"]:
+            cases.append((Link("a", url), (False, "URL cannot contain spaces or line breaks")))
         for link, expected in cases:
             with self.subTest(link=link):
                 self.assertEqual(link.validate(), expected)
