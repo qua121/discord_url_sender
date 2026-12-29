@@ -12,7 +12,7 @@ GUI付きのDiscord Webhook URLセンダーアプリケーション。クリー�
 ## 機能
 
 - GUI上でWebhook URLを入力
-- 送信チャンネルのURLを入力
+- メッセージの本文に載せるチャンネルのURLを入力
 - 送信するリンク（名前とURL）を動的に追加・削除
 - メッセージのプレビュー機能
 - Discord Webhookへの送信機能
@@ -110,7 +110,7 @@ python src/main.py
 ## 使い方
 
 1. **Webhook URL**: Discordの連携サービスから取得したWebhook URLを入力
-2. **Channel URL**: メッセージを送信したいチャンネルのURLを入力（オプション）
+2. **Channel URL**: 本文に載せるチャンネルのURLを入力（オプション）。投稿先はWebhookで決まり、ここでは変わりません
 3. **Username**: Webhook投稿時の表示名を入力
 4. **Embed Title**: Embedメッセージのタイトルを入力
 5. **Embed Description**: Embedメッセージの説明を入力

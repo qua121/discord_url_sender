@@ -95,6 +95,7 @@ https://discord.com/api/webhooks/1234567890/abcdefghijklmnopqrstuvwxyz
 ```
 https://discord.com/channels/1234567890/9876543210
 ```
+※ メッセージの本文に載ります。投稿先はWebhookで決まり、ここでは変わりません
 
 **Username**:
 ```
@@ -221,10 +222,10 @@ Message sent successfully!
 
 - 上から2番目のリンクで、NameかURLの片方だけが入力されています。両方を入力するか、不要なら両方とも空にしてください（両方とも空の行は無視されます）
 
-### "Webhook URL must start with https://discord.com/api/webhooks/"エラー
+### "Invalid Discord webhook URL format"エラー
 
 - Webhook URLが正しい形式か確認してください
-- 正しい形式: `https://discord.com/api/webhooks/{webhook_id}/{webhook_token}`
+- 正しい形式: `https://discord.com/api/webhooks/{webhook_id}/{webhook_token}`（PTB版などの `ptb.discord.com`、`canary.discord.com`、`discordapp.com` も使えます）
 
 ### "Embed color must be between 0 and 16777215"エラー
 
