@@ -76,6 +76,7 @@ For detailed architecture documentation, see [ARCHITECTURE.md](ARCHITECTURE.md) 
    ```bash
    run.bat
    ```
+   It uses the environment `discord_url_sender` of `anaconda3` or `miniconda3` in your user folder.
 
 ### Method 2: Using Regular Python
 

@@ -14,7 +14,7 @@ python src/main.py                        # 画面が開く
 python -m unittest discover -s tests
 ```
 
-どちらもリポジトリの一番上で実行する。くあは Windows の `run.bat` で起動する。`run.bat` は、Anaconda の環境 `discord_url_sender` がユーザーフォルダーの `anaconda3` にある前提。
+どちらもリポジトリの一番上で実行する。くあは Windows の `run.bat` で起動する。`run.bat` は、Anaconda の環境 `discord_url_sender` がユーザーフォルダーの `anaconda3`(なければ `miniconda3`)にある前提。
 
 画面のテストは、画面や tkinter のない環境ではスキップされる。Linux では `xvfb-run -a` を前に付けると動く。環境変数 `REQUIRE_GUI_TESTS=1` を付けると、スキップせずに失敗する。
 
@@ -33,4 +33,4 @@ CI(`.github/workflows/test.yml`)は main への push と PR で動く。Linux �
 - 小さな修正は、main へのマージまで Claude の判断で進めてよい。リリース、公開設定の変更、削除、後戻りできない変更、大きな仕様の変更は、先にくあに確かめる。
 
 ## まだ確かめていないこと
-`run.bat` での起動(CI は `src/main.py` を直接動かす)と、実際の Discord への送信。
+本物の Anaconda を使った `run.bat` での起動(CI の Windows では、代わりの `activate.bat` で確かめている)と、実際の Discord への送信。

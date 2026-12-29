@@ -92,6 +92,7 @@ python src/main.py
 ```bash
 run.bat
 ```
+`run.bat` は、ユーザーフォルダーの `anaconda3` か `miniconda3` にある環境 `discord_url_sender` を使います。
 
 ### 方法2: 通常のPython環境
 

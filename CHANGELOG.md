@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Accept webhook URLs of Discord PTB, Canary and `discordapp.com`, and URLs with an API version, and reject URLs without an ID or a token / PTB 版、Canary 版、`discordapp.com` の Webhook URL と、API の版の番号が付いた URL を受け付け、ID かトークンのない URL を送信前にエラーにするように修正
 - Say when a message may have been posted although no answer arrived, and explain what to do for each send error instead of showing the whole response / 応答がなくても投稿された可能性があるときはそう伝え、送信エラーごとに次にすることを表示するように修正。Discord の応答は長いまま表示しない
 - Scroll the link list to an added or focused link, and let the mouse wheel move the list / 追加したリンクや入力中のリンクまで一覧が動き、マウスホイールでも動かせるように修正
+- Let `run.bat` start from any folder and with Miniconda, and stop with a message when conda or its environment is missing / `run.bat` をどのフォルダーからでも、Miniconda でも起動できるようにし、conda やその環境がないときは理由を表示して止まるように修正
 
 ### Security / セキュリティ
 - Updated requests from 2.31.0 to 2.34.2 to fix known vulnerabilities / 既知の脆弱性を修正するため requests を 2.31.0 から 2.34.2 に更新
