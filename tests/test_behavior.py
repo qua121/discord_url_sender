@@ -95,6 +95,7 @@ class ValidationTest(unittest.TestCase):
             ({"embed_description": ""}, (True, "")),
             ({"username": " "}, (False, "Username cannot be empty")),
             ({"embed_title": ""}, (False, "Embed title cannot be empty")),
+            ({"embed_title": " "}, (False, "Embed title cannot be empty")),
             ({"embed_color": -1}, (False, "Embed color must be between 0 and 16777215")),
             ({"embed_color": 16777216}, (False, "Embed color must be between 0 and 16777215")),
             ({"links": []}, (False, "At least one link is required")),
@@ -166,6 +167,7 @@ class ValidationTest(unittest.TestCase):
             (WEBHOOK_URL, (True, "")),
             (" ", (False, "Webhook URL cannot be empty")),
             ("https://example.com/", (False, "Invalid Discord webhook URL format")),
+            (WEBHOOK_URL.replace("https:", "http:"), (False, "Invalid Discord webhook URL format")),
         ]
         for url, expected in cases:
             with self.subTest(url=url):
