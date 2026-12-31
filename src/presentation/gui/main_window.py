@@ -1,5 +1,6 @@
 """Main window for Discord URL Sender application."""
 import queue
+import re
 import sys
 import threading
 import tkinter as tk
@@ -77,7 +78,7 @@ class MainWindow:
         self.username_entry = add_entry("Username:", "公式リンク")
         self.embed_title_entry = add_entry("Embed Title:", "公式リンクまとめ")
         self.embed_description_entry = add_entry("Embed Description:", "各種SNSやサービスのリンクです")
-        self.embed_color_entry = add_entry("Embed Color (Decimal):", "5814783")
+        self.embed_color_entry = add_entry("Embed Color:", "5814783")
         return row
 
     def _create_separator(self, parent: ttk.Frame, row: int) -> int:
@@ -253,21 +254,29 @@ class MainWindow:
             links.append((name, url))
         return links
 
+    @staticmethod
+    def _parse_color(text: str) -> int:
+        """Read a color written as a decimal number or as #RRGGBB.
+
+        Raises:
+            ValueError: If the text is neither of them
+        """
+        text = text.strip()
+        try:
+            return int(text[1:], 16) if re.fullmatch(r"#[0-9A-Fa-f]{6}", text) else int(text)
+        except ValueError:
+            raise ValueError("Embed color must be a number like 5814783 or a code like #58B9FF") from None
+
     def _read_message_input(self) -> Optional[dict]:
         """Read the message input shared by preview and send.
 
-        Shows an error dialog if the embed color is not a number or a link is invalid.
+        Shows an error dialog if the embed color or a link is invalid.
 
         Returns:
             Keyword arguments for the presenter, None if the input is invalid
         """
         try:
-            embed_color = int(self.embed_color_entry.get())
-        except ValueError:
-            messagebox.showerror("Error", "Embed color must be a valid number")
-            return None
-
-        try:
+            embed_color = self._parse_color(self.embed_color_entry.get())
             links = self._get_links()
         except ValueError as error:
             messagebox.showerror("Error", str(error))
