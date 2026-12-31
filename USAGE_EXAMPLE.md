@@ -112,11 +112,11 @@ https://discord.com/channels/1234567890/9876543210
 各種SNSやサービスのリンクです
 ```
 
-**Embed Color** (10進数):
+**Embed Color**:
 ```
-5814783
+#58B9FF
 ```
-※ 16進数 `#58B9FF` を10進数に変換した値
+※ 10進数の `5814783` でも同じ色になります
 
 ### 2. リンクの追加
 
@@ -230,8 +230,7 @@ Message sent successfully!
 - Webhook URLが正しい形式か確認してください
 - 正しい形式: `https://discord.com/api/webhooks/{webhook_id}/{webhook_token}`（PTB版などの `ptb.discord.com`、`canary.discord.com`、`discordapp.com` も使えます）
 
-### "Embed color must be between 0 and 16777215"エラー
+### "Embed color must be ..."エラー
 
-- Embed Colorは10進数で0〜16777215の範囲で入力してください
-- 16進数カラーコード（例: #58B9FF）を10進数に変換する必要があります
-  - オンラインツール: https://www.rapidtables.com/convert/number/hex-to-decimal.html
+- 10進数で書くときは、0〜16777215の範囲で入力してください
+- カラーコードは、先頭に `#` を付けて6桁で入力してください（例: `#58B9FF`）

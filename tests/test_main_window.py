@@ -132,14 +132,23 @@ class InputTest(MainWindowTestCase):
         self.assertEqual(self.post.call_args.args, (WEBHOOK_URL,))
         self.assertEqual(self.post.call_args.kwargs["json"], expected)
 
-    def test_color_must_be_a_number(self):
-        for text in ["", "red", "#58B9FF"]:
+    def test_color_accepts_hex_code(self):
+        for text in ("#58B9FF", "#58b9ff", " #58B9FF "):
+            with self.subTest(text=text):
+                self.fill(self.window.embed_color_entry, text)
+                self.window._preview_message()
+                self.messagebox.showerror.assert_not_called()
+                shown = json.loads(self.window.preview_text.get("1.0", tk.END))
+                self.assertEqual(shown["embeds"][0]["color"], 0x58B9FF)
+
+    def test_invalid_color_is_not_sent(self):
+        for text in ["", "red", "#", "#FFF", "#58B9FG", "#58B9FF0", "#-12345", "58B9FF"]:
             with self.subTest(text=text):
                 self.messagebox.reset_mock()
                 self.fill(self.window.embed_color_entry, text)
                 self.send()
                 self.messagebox.showerror.assert_called_once_with(
-                    "Error", "Embed color must be a valid number")
+                    "Error", "Embed color must be a number like 5814783 or a code like #58B9FF")
                 self.post.assert_not_called()
 
 
