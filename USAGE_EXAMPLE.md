@@ -230,7 +230,7 @@ Message sent successfully!
 - Webhook URLが正しい形式か確認してください
 - 正しい形式: `https://discord.com/api/webhooks/{webhook_id}/{webhook_token}`（PTB版などの `ptb.discord.com`、`canary.discord.com`、`discordapp.com` も使えます）
 
-### "Embed color must be between 0 and 16777215"エラー
+### "Embed color must be ..."エラー
 
 - 10進数で書くときは、0〜16777215の範囲で入力してください
 - カラーコードは、先頭に `#` を付けて6桁で入力してください（例: `#58B9FF`）
