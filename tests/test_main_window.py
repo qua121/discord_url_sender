@@ -391,9 +391,11 @@ class SendInBackgroundTest(MainWindowTestCase):
 
     def test_closing_the_window_while_sending(self):
         closed = []
+        deadline = time.monotonic() + 5
 
         def close():
-            if not self.post_started.is_set():
+            # Close the window even if nothing is sent, or run() never returns
+            if not self.post_started.is_set() and time.monotonic() < deadline:
                 self.root.after(10, close)
                 return
             closed.append(self.respond.is_set())
@@ -409,6 +411,7 @@ class SendInBackgroundTest(MainWindowTestCase):
         for timer in self.root.tk.splitlist(self.root.tk.call("after", "info")):
             self.root.tk.call("after", "cancel", timer)
 
+        self.assertTrue(self.post_started.is_set(), "nothing was sent")
         # The window closed at once, and run() returned after the request finished
         self.assertEqual(closed, [False])
         self.assertTrue(self.respond.is_set())
