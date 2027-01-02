@@ -322,6 +322,98 @@ class MessageFileTest(MainWindowTestCase):
         self.assertEqual(self.input()[1], [("Site", "https://example.com")])
 
 
+class CloseTest(MainWindowTestCase):
+    UNSAVED = "The input has unsaved changes."
+
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.filedialog.asksaveasfilename.return_value = str(Path(folder.name) / "links.json")
+
+    def close(self, answer):
+        """Close the window as the user does, and say whether it closed."""
+        self.messagebox.askokcancel.reset_mock()
+        self.messagebox.askokcancel.return_value = answer
+        self.root.tk.eval(self.root.protocol("WM_DELETE_WINDOW") or "destroy .")
+        try:
+            return not self.root.winfo_exists()
+        except tk.TclError:  # The whole application is gone
+            return True
+
+    def question(self):
+        self.messagebox.askokcancel.assert_called_once()
+        return self.messagebox.askokcancel.call_args.args[1]
+
+    def assert_closes_without_question(self):
+        self.assertTrue(self.close(False))
+        self.messagebox.askokcancel.assert_not_called()
+
+    def test_asks_when_input_was_changed(self):
+        self.assertFalse(self.close(False))
+        self.assertIn(self.UNSAVED, self.question())
+        self.assertEqual(self.window.link_entries[0][1].get(), "Site")
+        self.assertTrue(self.close(True))
+
+    def test_does_not_ask_when_nothing_was_changed(self):
+        self.fill(self.window.channel_url_entry, "")
+        self.fill_links(("", ""))
+        self.assertNotEqual(self.window.webhook_url_entry.get(), "")  # It cannot be saved
+        self.assert_closes_without_question()
+
+    def test_does_not_ask_after_save(self):
+        self.button("Save...").invoke()
+        self.assert_closes_without_question()
+
+    def test_does_not_ask_after_successful_send(self):
+        self.send()
+        self.assert_closes_without_question()
+
+    def test_asks_when_input_was_changed_after_send(self):
+        self.send()
+        self.fill(self.window.username_entry, "changed")
+        self.assertFalse(self.close(False))
+        self.assertIn(self.UNSAVED, self.question())
+
+    def test_asks_after_failed_send(self):
+        self.post.return_value = Mock(status_code=404, text="")
+        self.send()
+        self.assertFalse(self.close(False))
+        self.assertIn(self.UNSAVED, self.question())
+
+    def test_input_changed_while_sending_is_not_taken_as_sent(self):
+        respond = threading.Event()
+        self.addCleanup(respond.set)
+        self.post.side_effect = lambda *args, **kwargs: (
+            respond.wait(5), Mock(status_code=204, text=""))[1]
+        self.button("Send").invoke()
+        self.fill(self.window.username_entry, "changed")
+        respond.set()
+        self.wait_until(lambda: self.messagebox.showinfo.called)
+        self.assertFalse(self.close(False))
+        self.assertIn(self.UNSAVED, self.question())
+
+    def test_asks_while_sending(self):
+        respond = threading.Event()
+        self.addCleanup(respond.set)
+        self.post.side_effect = lambda *args, **kwargs: (
+            respond.wait(5), Mock(status_code=204, text=""))[1]
+        self.button("Save...").invoke()
+        self.button("Send").invoke()
+
+        self.assertFalse(self.close(False))
+        self.assertIn("still being sent", self.question())
+        self.assertNotIn(self.UNSAVED, self.question())
+
+        self.fill(self.window.username_entry, "changed")
+        self.assertFalse(self.close(False))
+        self.assertIn("still being sent", self.question())
+        self.assertIn(self.UNSAVED, self.question())
+
+        respond.set()  # Leave no timer for the next test
+        self.wait_until(lambda: not self.window.send_button.instate(["disabled"]))
+
+
 class RemoveLinkTest(MainWindowTestCase):
     def test_removed_link_is_not_sent(self):
         self.fill_links(("a", "https://a.example"), ("b", "https://b.example"),
@@ -638,7 +730,7 @@ class SendInBackgroundTest(MainWindowTestCase):
                 self.root.after(10, close)
                 return
             closed.append(self.respond.is_set())
-            self.root.destroy()
+            self.root.tk.eval(self.root.protocol("WM_DELETE_WINDOW") or "destroy .")
             threading.Timer(0.1, self.respond.set).start()
 
         self.root.after(0, self.button("Send").invoke)

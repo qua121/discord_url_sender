@@ -47,6 +47,11 @@ class MainWindow:
         # Input at the start or at the last save or open, to notice changes since then
         self._saved_draft = self._read_draft()
 
+        # Input of the last successful send, None before the first one
+        self._sent_draft: Optional[MessageDraft] = None
+
+        self.root.protocol("WM_DELETE_WINDOW", self._close)
+
     def _create_widgets(self):
         """Create all widgets."""
         # Main container with padding
@@ -458,6 +463,7 @@ class MainWindow:
         if message_input is None:
             return
 
+        draft = self._read_draft()
         message_input["webhook_url"] = self.webhook_url_entry.get().strip()
 
         results = queue.Queue()
@@ -468,7 +474,7 @@ class MainWindow:
         self._send_thread.start()
 
         self.send_button.config(state=tk.DISABLED, text="Sending...")
-        self._wait_for_send_result(results)
+        self._wait_for_send_result(results, draft)
 
     @staticmethod
     def _send_in_background(presenter: MessagePresenter, message_input: dict, results: queue.Queue):
@@ -484,20 +490,38 @@ class MainWindow:
             result = False, hide_token(f"Unexpected error: {error!r}")
         results.put(result)
 
-    def _wait_for_send_result(self, results: queue.Queue):
+    def _wait_for_send_result(self, results: queue.Queue, draft: MessageDraft):
         """Check for the result repeatedly on the main thread, then show it."""
         try:
             success, message = results.get_nowait()
         except queue.Empty:
-            self.root.after(self.SEND_POLL_INTERVAL_MS, self._wait_for_send_result, results)
+            self.root.after(self.SEND_POLL_INTERVAL_MS, self._wait_for_send_result, results, draft)
             return
 
         self.send_button.config(state=tk.NORMAL, text="Send")
 
         if success:
+            self._sent_draft = draft
             messagebox.showinfo("Success", message)
         else:
             messagebox.showerror("Error", message)
+
+    def _close(self):
+        """Close the window. Ask first if the result of a send or changed input would be lost.
+
+        Input that was sent as it is needs no question, because the message is in Discord.
+        """
+        reasons = []
+        if self.send_button.instate(["disabled"]):
+            reasons.append("The message is still being sent. Closing does not cancel it, "
+                           "and you will not see whether it worked.")
+        if self._read_draft() not in (self._saved_draft, self._sent_draft):
+            reasons.append("The input has unsaved changes.")
+
+        if not reasons or messagebox.askokcancel(
+            "Close", "\n\n".join(reasons + ["Close the window?"]), icon="warning", default="cancel"
+        ):
+            self.root.destroy()
 
     def run(self):
         """Run the application until the window is closed."""
