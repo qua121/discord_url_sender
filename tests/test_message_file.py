@@ -137,6 +137,37 @@ class FailedSaveTest(MessageFileTestCase):
         self.assertTrue(error.startswith("Could not save the file: "), error)
 
 
+class LastDraftTest(MessageFileTestCase):
+    def setUp(self):
+        super().setUp()
+        self.last_path_file = self.folder / "profile" / "app" / "last_file.txt"
+        self.presenter = make_presenter(str(self.last_path_file))
+
+    def test_last_file_is_opened_after_restart(self):
+        self.assertIsNone(self.presenter.open_last_draft())
+        self.presenter.save_draft(str(self.path), DRAFT)
+        self.presenter.remember_last_draft(str(self.path))
+        self.assertEqual(make_presenter(str(self.last_path_file)).open_last_draft(), DRAFT)
+        # Only the path is kept, not the input
+        self.assertEqual(self.last_path_file.read_text(encoding="utf-8"), str(self.path))
+
+    def test_unusable_last_file_is_ignored(self):
+        self.presenter.remember_last_draft(str(self.path))
+        self.assertIsNone(self.presenter.open_last_draft())  # Moved or deleted
+        self.path.write_text("{", encoding="utf-8")
+        self.assertIsNone(self.presenter.open_last_draft())
+
+        for content in [b"", b"\xff\xfe", b"a\0b"]:
+            with self.subTest(content=content):
+                self.last_path_file.write_bytes(content)
+                self.assertIsNone(self.presenter.open_last_draft())
+
+    def test_failing_to_remember_is_ignored(self):
+        (self.folder / "profile").write_text("not a folder", encoding="utf-8")
+        self.presenter.remember_last_draft(str(self.path))
+        self.assertIsNone(self.presenter.open_last_draft())
+
+
 class OpenErrorTest(MessageFileTestCase):
     def setUp(self):
         super().setUp()

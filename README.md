@@ -33,7 +33,8 @@ src/
 │   ├── send_message.py
 │   ├── preview_message.py
 │   ├── save_draft.py
-│   └── open_draft.py
+│   ├── open_draft.py
+│   └── last_draft.py
 ├── infrastructure/      # External integrations
 │   ├── http/           # DiscordClient
 │   └── repositories/   # Repository implementations
@@ -105,7 +106,7 @@ For detailed architecture documentation, see [ARCHITECTURE.md](ARCHITECTURE.md) 
 7. **Links**: Add link entries with name and URL (use "Add Link" button), and move them with "↑" and "↓"
 8. **Preview**: Click to preview the JSON payload
 9. **Send**: Click to send the message to Discord (the button is disabled until the result arrives)
-10. **Save... / Open...**: Save everything except the webhook URL to a JSON file, and open it the next time. The webhook URL is never saved, because anyone who knows it can post to the channel; enter it after each start
+10. **Save... / Open...**: Save everything except the webhook URL to a JSON file, and open it later. The file saved or opened last is opened at the next start. The webhook URL is never saved, because anyone who knows it can post to the channel; enter it after each start
 
 For detailed usage examples, see [USAGE_EXAMPLE.md](USAGE_EXAMPLE.md) (Japanese).
 

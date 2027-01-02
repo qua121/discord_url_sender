@@ -43,6 +43,9 @@ class MainWindow:
         self._send_thread: Optional[threading.Thread] = None
 
         self._create_widgets()
+        last_draft = self.presenter.open_last_draft()
+        if last_draft:
+            self._show_draft(last_draft)
 
         # Input at the start or at the last save or open, to notice changes since then
         self._saved_draft = self._read_draft()
@@ -362,6 +365,7 @@ class MainWindow:
             messagebox.showerror("Save Error", error)
             return
         self._saved_draft = draft
+        self.presenter.remember_last_draft(path)
         messagebox.showinfo("Saved", "The message was saved. The webhook URL is secret, so it is "
                                      "not in the file. Enter it again after the next start")
 
@@ -383,6 +387,7 @@ class MainWindow:
             return
         self._show_draft(draft)
         self._saved_draft = self._read_draft()
+        self.presenter.remember_last_draft(path)
 
     def _get_links(self) -> list[tuple[str, str]]:
         """Get all links from entries, ignoring empty rows.

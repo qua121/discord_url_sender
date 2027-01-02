@@ -38,7 +38,8 @@ src/
 │   ├── send_message.py
 │   ├── preview_message.py
 │   ├── save_draft.py
-│   └── open_draft.py
+│   ├── open_draft.py
+│   └── last_draft.py
 ├── infrastructure/        # インフラストラクチャ層（外部連携）
 │   ├── http/
 │   │   └── discord_client.py
@@ -129,7 +130,7 @@ python src/main.py
    - 「Remove」ボタンで不要なリンクを削除
 8. **Preview**: メッセージのJSONプレビューを表示
 9. **Send**: Discordにメッセージを送信（結果が出るまでボタンは無効になります）
-10. **Save... / Open...**: Webhook URL以外の入力をファイル（JSON）に保存し、次回に開いて使う。Webhook URLは、知っている人なら誰でも投稿できる秘密の値なので保存しません。起動するたびに入力してください
+10. **Save... / Open...**: Webhook URL以外の入力をファイル（JSON）に保存し、次回に開いて使う。最後に保存したか開いたファイルは、次の起動時に自動で開きます。Webhook URLは、知っている人なら誰でも投稿できる秘密の値なので保存しません。起動するたびに入力してください
 
 ## Discord Webhook URLの取得方法
 

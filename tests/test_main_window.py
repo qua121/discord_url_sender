@@ -27,6 +27,7 @@ except ImportError:
     raise unittest.SkipTest("tkinter is not available")
 
 from test_behavior import INPUT, PAYLOAD, WEBHOOK_URL, make_presenter  # also adds src/ to sys.path
+from domain.entities import MessageDraft
 from presentation.gui.main_window import MainWindow
 
 MAIN_PATH = Path(__file__).resolve().parent.parent / "src" / "main.py"
@@ -320,6 +321,64 @@ class MessageFileTest(MainWindowTestCase):
         self.open()
         self.messagebox.askokcancel.assert_not_called()
         self.assertEqual(self.input()[1], [("Site", "https://example.com")])
+
+
+class ReopenLastTest(MainWindowTestCase):
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = Path(folder.name)
+        self.restart()
+        for dialog in [self.filedialog.asksaveasfilename, self.filedialog.askopenfilename]:
+            dialog.return_value = str(self.folder / "a.json")
+        self.fill_links(("a", "https://a.example"), ("", "typing"))
+        self.button("Save...").invoke()
+
+    def restart(self):
+        for child in self.root.winfo_children():
+            child.destroy()
+        self.messagebox.reset_mock()
+        self.window = MainWindow(self.root, make_presenter(str(self.folder / "last_file.txt")))
+
+    def names(self):
+        return [name_entry.get() for _, name_entry, _ in self.window.link_entries]
+
+    def test_last_saved_file_is_shown_after_restart(self):
+        self.restart()
+        self.assertEqual(self.names(), ["a", ""])
+        self.assertEqual(self.window.webhook_url_entry.get(), "")
+        self.button("Open...").invoke()
+        self.messagebox.askokcancel.assert_not_called()  # Nothing has changed since the start
+
+    def test_last_opened_file_is_shown_after_restart(self):
+        self.filedialog.asksaveasfilename.return_value = str(self.folder / "b.json")
+        self.fill_links(("b", "https://b.example"))
+        self.button("Save...").invoke()
+        self.button("Open...").invoke()
+        self.restart()
+        self.assertEqual(self.names(), ["a", ""])
+
+    def test_declined_or_failed_file_is_not_remembered(self):
+        other = self.folder / "b.json"
+        other.write_bytes((self.folder / "a.json").read_bytes().replace(b'"a"', b'"b"'))
+        self.filedialog.askopenfilename.return_value = str(other)
+        self.fill_links(("changed", ""))
+        self.messagebox.askokcancel.return_value = False
+        self.button("Open...").invoke()
+        self.messagebox.askokcancel.assert_called_once()
+        other.write_text("{", encoding="utf-8")
+        self.button("Open...").invoke()
+        self.messagebox.showerror.assert_called_once()
+        self.restart()
+        self.assertEqual(self.names(), ["a", ""])
+
+    def test_starts_as_usual_when_the_file_is_gone(self):
+        (self.folder / "a.json").unlink()
+        self.restart()
+        self.assertEqual(self.names(), [""])
+        self.assertEqual(self.window.embed_color_entry.get(), "5814783")
+        self.assertEqual(self.messagebox.mock_calls, [])
 
 
 class CloseTest(MainWindowTestCase):
@@ -755,19 +814,37 @@ class SendInBackgroundTest(MainWindowTestCase):
 class MainScriptTest(unittest.TestCase):
     def test_starts_and_closes(self):
         self.addCleanup(gc.collect)  # See open_root
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        profile = Path(folder.name) / "profile"
+        draft_path = Path(folder.name) / "links.json"
+        presenter = make_presenter(str(profile / "discord_url_sender" / "last_file.txt"))
+        presenter.save_draft(str(draft_path), MessageDraft("", "", "", "", "", [("Last", "")]))
+        presenter.remember_last_draft(str(draft_path))
+
         root = open_root()
         titles = []
+        texts = []
+
+        def read_texts(widget):
+            for child in widget.winfo_children():
+                if child.winfo_class() == "TEntry":
+                    texts.append(child.get())
+                read_texts(child)
 
         def close():
             titles.append(root.title())
+            read_texts(root)
             root.destroy()
 
         root.after(100, close)
-        with patch("tkinter.Tk", return_value=root):
+        profile_variables = {"APPDATA": str(profile), "XDG_CONFIG_HOME": str(profile)}
+        with patch("tkinter.Tk", return_value=root), patch.dict(os.environ, profile_variables):
             runpy.run_path(str(MAIN_PATH), run_name="__main__")
 
         self.assertEqual(len(titles), 1)
         self.assertRegex(titles[0], r"^Discord URL Sender v\d")
+        self.assertIn("Last", texts)
 
 
 if __name__ == "__main__":

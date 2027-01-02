@@ -18,6 +18,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Pick the embed color in a dialog, and show the current color / Embed Color を画面で選べるようにし、今の色を表示するように追加
 - Move links up and down, and fit the link rows to the window width / リンクの順番を入れ替えるボタンを追加し、リンクの行をウィンドウの幅に合わせるように変更
 - Ask before closing the window while sending or with input that is neither saved nor sent / 送信中か、保存も送信もしていない変更があるとき、ウィンドウを閉じる前に確認するように追加
+- Open the file saved or opened last at the next start / 最後に保存したか開いたファイルを、次の起動時に自動で開くように追加
 
 ### Fixed / 修正
 - Treat any 2xx response as success, so a webhook URL with `?wait=true` no longer shows an error after posting / 2xx の応答をすべて成功として扱い、`?wait=true` 付きの Webhook URL で投稿後にエラーと表示されないように修正

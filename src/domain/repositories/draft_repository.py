@@ -1,5 +1,6 @@
 """Draft repository interface."""
 from abc import ABC, abstractmethod
+from typing import Optional
 from ..entities.message_draft import MessageDraft
 
 
@@ -13,6 +14,16 @@ class DraftRepository(ABC):
         Raises:
             ValueError: If the draft cannot be saved. The message is for the user
         """
+        pass
+
+    @abstractmethod
+    def remember_path(self, path: str):
+        """Remember the path of a draft for the next start. Does nothing if it is not possible."""
+        pass
+
+    @abstractmethod
+    def find_remembered_path(self) -> Optional[str]:
+        """Find the path given to remember_path last, None if there is none."""
         pass
 
     @abstractmethod

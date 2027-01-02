@@ -75,6 +75,9 @@ Presentation → Use Cases → Domain ← Infrastructure
 #### SaveDraftUseCase、OpenDraftUseCase
 入力内容の保存と読み込みのユースケース。保存の前に、Webhook URLがほかの欄に入っていないかを確かめる
 
+#### LastDraftUseCase
+最後に保存したか開いたファイルを覚え、次の起動時に開くユースケース。ファイルが使えないときは何もしない
+
 **特徴**:
 - リポジトリインターフェースを通じて外部と連携
 - ビジネスフロー全体を管理
@@ -105,6 +108,7 @@ Discord APIとのHTTP通信を担当:
 `DraftRepository`インターフェースの実装:
 - 入力内容をJSONファイルに保存。一時ファイルに書いてから置き換えるので、失敗しても元のファイルは残る
 - 読み込むときに形式を確かめる。形式を変えるときは`VERSION`を上げ、古い版のファイルも読めるようにする
+- 最後のファイルの場所を、`main.py`が渡すファイル（ユーザーのフォルダーの中）に記録する
 
 **特徴**:
 - Domain層のインターフェースを実装
@@ -152,20 +156,22 @@ Tkinterを使ったGUIウィンドウ:
 # Infrastructure層のインスタンス作成
 discord_client = DiscordClient()
 webhook_repository = DiscordWebhookRepository(discord_client)
-draft_repository = JsonDraftRepository()
+draft_repository = JsonDraftRepository(get_last_path_file())
 
 # Use Cases層のインスタンス作成
 send_message_use_case = SendMessageUseCase(webhook_repository)
 preview_message_use_case = PreviewMessageUseCase()
 save_draft_use_case = SaveDraftUseCase(draft_repository)
 open_draft_use_case = OpenDraftUseCase(draft_repository)
+last_draft_use_case = LastDraftUseCase(draft_repository)
 
 # Presentation層のインスタンス作成
 message_presenter = MessagePresenter(
     send_message_use_case,
     preview_message_use_case,
     save_draft_use_case,
-    open_draft_use_case
+    open_draft_use_case,
+    last_draft_use_case
 )
 
 # GUIの起動

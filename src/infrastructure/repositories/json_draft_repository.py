@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import tempfile
+from typing import Optional
 from domain.entities import MessageDraft
 from domain.repositories.draft_repository import DraftRepository
 
@@ -14,6 +15,15 @@ class JsonDraftRepository(DraftRepository):
     APP = "discord_url_sender"
     VERSION = 1
     TEXT_KEYS = ("channel_url", "username", "embed_title", "embed_description", "embed_color")
+
+    def __init__(self, last_path_file: str):
+        """Initialize repository.
+
+        Args:
+            last_path_file: File to remember the path of the last draft in. It should be in the
+                user's profile folder, because the path may have the user's name in it
+        """
+        self.last_path_file = last_path_file
 
     def save(self, path: str, draft: MessageDraft):
         """Save a draft. An existing file is replaced only if everything is written.
@@ -82,6 +92,21 @@ class JsonDraftRepository(DraftRepository):
             **{key: data[key] for key in self.TEXT_KEYS},
             links=[(link["name"], link["url"]) for link in links]
         )
+
+    def remember_path(self, path: str):
+        """Remember the path of a draft for the next start. Does nothing if it is not possible."""
+        with contextlib.suppress(OSError, ValueError):
+            os.makedirs(os.path.dirname(self.last_path_file), exist_ok=True)
+            with open(self.last_path_file, "w", encoding="utf-8") as file:
+                file.write(os.path.abspath(path))
+
+    def find_remembered_path(self) -> Optional[str]:
+        """Find the path given to remember_path last, None if there is none."""
+        try:
+            with open(self.last_path_file, encoding="utf-8") as file:
+                return file.read() or None
+        except (OSError, ValueError):
+            return None
 
     @staticmethod
     def _is_text(value) -> bool:
