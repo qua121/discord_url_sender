@@ -5,9 +5,9 @@ import sys
 import threading
 import tkinter as tk
 import traceback
-from tkinter import ttk, scrolledtext, messagebox
+from tkinter import ttk, scrolledtext, messagebox, filedialog, colorchooser
 from typing import Optional
-from domain.entities import Link, WebhookConfig
+from domain.entities import Link, MessageDraft, WebhookConfig
 from presentation.presenters.message_presenter import MessagePresenter
 
 try:
@@ -22,6 +22,7 @@ class MainWindow:
     SEND_POLL_INTERVAL_MS = 50
     WHEEL_STEP_PIXELS = 45
     LINKS_WHEEL_TAG = "LinksWheel"
+    FILE_TYPES = [("Message file", "*.json"), ("All files", "*.*")]
 
     def __init__(self, root: tk.Tk, presenter: MessagePresenter):
         """Initialize main window.
@@ -42,6 +43,14 @@ class MainWindow:
         self._send_thread: Optional[threading.Thread] = None
 
         self._create_widgets()
+
+        # Input at the start or at the last save or open, to notice changes since then
+        self._saved_draft = self._read_draft()
+
+        # Input of the last successful send, None before the first one
+        self._sent_draft: Optional[MessageDraft] = None
+
+        self.root.protocol("WM_DELETE_WINDOW", self._close)
 
     def _create_widgets(self):
         """Create all widgets."""
@@ -78,8 +87,49 @@ class MainWindow:
         self.username_entry = add_entry("Username:", "公式リンク")
         self.embed_title_entry = add_entry("Embed Title:", "公式リンクまとめ")
         self.embed_description_entry = add_entry("Embed Description:", "各種SNSやサービスのリンクです")
-        self.embed_color_entry = add_entry("Embed Color:", "5814783")
-        return row
+        return self._create_color_input(parent, row)
+
+    def _create_color_input(self, parent: ttk.Frame, row: int) -> int:
+        """Create the color input field, a swatch of the color and the button to pick one."""
+        ttk.Label(parent, text="Embed Color:").grid(row=row, column=0, sticky=tk.W, pady=5)
+        frame = ttk.Frame(parent)
+        frame.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=2)
+        frame.columnconfigure(0, weight=1)
+        frame.columnconfigure(1, minsize=34)  # Keeps its place while the swatch is hidden
+
+        self._color_text = tk.StringVar(value="5814783")
+        self._color_text.trace_add("write", lambda *args: self._update_color_swatch())
+        self.embed_color_entry = ttk.Entry(frame, textvariable=self._color_text)
+        self.embed_color_entry.grid(row=0, column=0, sticky=(tk.W, tk.E))
+
+        self.color_swatch = tk.Frame(frame, width=24, height=18, borderwidth=1, relief=tk.SOLID)
+        self.color_swatch.grid(row=0, column=1)
+        ttk.Button(frame, text="Pick...", command=self._pick_color).grid(row=0, column=2)
+        self._update_color_swatch()
+        return row + 1
+
+    def _read_color_code(self) -> Optional[str]:
+        """Read the current color as #RRGGBB, None if it is invalid."""
+        try:
+            color = self._parse_color(self.embed_color_entry.get())
+        except ValueError:
+            return None
+        return f"#{color:06X}" if 0 <= color <= 0xFFFFFF else None
+
+    def _update_color_swatch(self):
+        """Show the current color, or no swatch if the text is not a color."""
+        code = self._read_color_code()
+        if code:
+            self.color_swatch.config(background=code)
+            self.color_swatch.grid()
+        else:
+            self.color_swatch.grid_remove()
+
+    def _pick_color(self):
+        """Let the user pick the color in a dialog."""
+        _, code = colorchooser.askcolor(self._read_color_code(), parent=self.root, title="Embed Color")
+        if code:
+            self._color_text.set(code.upper())
 
     def _create_separator(self, parent: ttk.Frame, row: int) -> int:
         """Create a horizontal line between sections."""
@@ -112,7 +162,9 @@ class MainWindow:
             lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
         )
 
-        canvas.create_window((0, 0), window=self.links_frame, anchor="nw")
+        window_id = canvas.create_window((0, 0), window=self.links_frame, anchor="nw")
+        # Rows are as wide as the list, so their buttons are always visible
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(window_id, width=e.width))
         canvas.configure(yscrollcommand=scrollbar.set)
 
         canvas.pack(side="left", fill="both", expand=True)
@@ -176,9 +228,12 @@ class MainWindow:
         self.links_canvas.yview_moveto(1)
 
     def _create_action_buttons(self, parent: ttk.Frame, row: int) -> int:
-        """Create the preview and send buttons."""
+        """Create the buttons for the message file, preview and send."""
         buttons_frame = ttk.Frame(parent)
         buttons_frame.grid(row=row, column=0, columnspan=2, pady=10)
+        ttk.Button(buttons_frame, text="Open...", command=self._open_draft).pack(side=tk.LEFT, padx=5)
+        ttk.Button(buttons_frame, text="Save...", command=self._save_draft).pack(side=tk.LEFT, padx=5)
+        ttk.Label(buttons_frame, text="(without the webhook URL)").pack(side=tk.LEFT, padx=(0, 30))
         ttk.Button(buttons_frame, text="Preview", command=self._preview_message).pack(side=tk.LEFT, padx=5)
         self.send_button = ttk.Button(buttons_frame, text="Send", command=self._send_message)
         self.send_button.pack(side=tk.LEFT, padx=5)
@@ -192,22 +247,24 @@ class MainWindow:
         self.preview_text.grid(row=row, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         parent.rowconfigure(row, weight=1)
 
-    def _add_link_entry(self):
+    def _add_link_entry(self, name: str = "", url: str = ""):
         """Add a new link entry row."""
         row_frame = ttk.Frame(self.links_frame)
         row_frame.pack(fill=tk.X, pady=2)
 
         # Link name
-        name_label = ttk.Label(row_frame, text="Name:", width=10)
-        name_label.pack(side=tk.LEFT, padx=2)
+        name_label = ttk.Label(row_frame, text="Name:", width=6)
         name_entry = ttk.Entry(row_frame, width=20)
-        name_entry.pack(side=tk.LEFT, padx=2)
+        name_entry.insert(0, name)
 
         # Link URL
         url_label = ttk.Label(row_frame, text="URL:", width=5)
-        url_label.pack(side=tk.LEFT, padx=2)
         url_entry = ttk.Entry(row_frame, width=40)
-        url_entry.pack(side=tk.LEFT, padx=2)
+        url_entry.insert(0, url)
+
+        # Move buttons
+        up_btn = ttk.Button(row_frame, text="↑", width=2, command=lambda: self._move_link(row_frame, -1))
+        down_btn = ttk.Button(row_frame, text="↓", width=2, command=lambda: self._move_link(row_frame, 1))
 
         # Remove button
         remove_btn = ttk.Button(
@@ -215,14 +272,40 @@ class MainWindow:
             text="Remove",
             command=lambda: self._remove_link_entry(row_frame, name_entry, url_entry)
         )
-        remove_btn.pack(side=tk.LEFT, padx=2)
 
-        self._bind_wheel(row_frame, name_label, name_entry, url_label, url_entry, remove_btn)
-        for widget in (name_entry, url_entry, remove_btn):
+        # The URL takes the space that is left, so it comes last
+        for widget in (remove_btn, down_btn, up_btn):
+            widget.pack(side=tk.RIGHT, padx=2)
+        for widget in (name_label, name_entry, url_label):
+            widget.pack(side=tk.LEFT, padx=2)
+        url_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
+
+        self._bind_wheel(row_frame, name_label, name_entry, url_label, url_entry,
+                         up_btn, down_btn, remove_btn)
+        for widget in (name_entry, url_entry, up_btn, down_btn, remove_btn):
             widget.bind("<FocusIn>", lambda e: self._show_link(row_frame))
 
         # Store reference
         self.link_entries.append((row_frame, name_entry, url_entry))
+
+    def _move_link(self, row_frame: ttk.Frame, step: int):
+        """Move a link entry row down by one (or up, if step is -1), unless it is at the end."""
+        rows = [row[0] for row in self.link_entries]
+        index = rows.index(row_frame)
+        if not 0 <= index + step < len(rows):
+            return
+        self.link_entries.insert(index + step, self.link_entries.pop(index))
+
+        # Change the place on the screen, and the stacking order, which the Tab key follows
+        neighbor = rows[index + step]
+        if step < 0:
+            row_frame.pack_configure(before=neighbor)
+            row_frame.lower(neighbor)
+        else:
+            row_frame.pack_configure(after=neighbor)
+            row_frame.lift(neighbor)
+        self.root.update_idletasks()  # The row gets its new place here
+        self._show_link(row_frame)
 
     def _remove_link_entry(self, row_frame, name_entry, url_entry):
         """Remove a link entry row."""
@@ -231,6 +314,75 @@ class MainWindow:
             self.link_entries.remove((row_frame, name_entry, url_entry))
         else:
             messagebox.showwarning("Warning", "At least one link is required")
+
+    def _read_draft(self) -> MessageDraft:
+        """Read the message input as typed, without the webhook URL."""
+        return MessageDraft(
+            channel_url=self.channel_url_entry.get(),
+            username=self.username_entry.get(),
+            embed_title=self.embed_title_entry.get(),
+            embed_description=self.embed_description_entry.get(),
+            embed_color=self.embed_color_entry.get(),
+            links=[(name_entry.get(), url_entry.get()) for _, name_entry, url_entry in self.link_entries]
+        )
+
+    def _show_draft(self, draft: MessageDraft):
+        """Replace the message input. The webhook URL stays as it is."""
+        for entry, text in [
+            (self.channel_url_entry, draft.channel_url),
+            (self.username_entry, draft.username),
+            (self.embed_title_entry, draft.embed_title),
+            (self.embed_description_entry, draft.embed_description),
+            (self.embed_color_entry, draft.embed_color),
+        ]:
+            entry.delete(0, tk.END)
+            entry.insert(0, text)
+
+        for row_frame, _, _ in self.link_entries:
+            row_frame.destroy()
+        self.link_entries.clear()
+        for name, url in draft.links or [("", "")]:
+            self._add_link_entry(name, url)
+        self.links_canvas.yview_moveto(0)
+
+        self.preview_text.delete(1.0, tk.END)  # It shows the message before
+
+    def _save_draft(self):
+        """Save the message input to a file that the user chooses."""
+        path = filedialog.asksaveasfilename(
+            parent=self.root, title="Save message (without the webhook URL)",
+            filetypes=self.FILE_TYPES, defaultextension=".json"
+        )
+        if not path:
+            return
+
+        draft = self._read_draft()
+        success, error = self.presenter.save_draft(path, draft)
+        if not success:
+            messagebox.showerror("Save Error", error)
+            return
+        self._saved_draft = draft
+        messagebox.showinfo("Saved", "The message was saved. The webhook URL is secret, so it is "
+                                     "not in the file. Enter it again after the next start")
+
+    def _open_draft(self):
+        """Replace the message input by a file that the user chooses."""
+        path = filedialog.askopenfilename(parent=self.root, title="Open message",
+                                          filetypes=self.FILE_TYPES)
+        if not path:
+            return
+
+        draft, error = self.presenter.open_draft(path)
+        if draft is None:
+            messagebox.showerror("Open Error", error)
+            return
+        if self._read_draft() != self._saved_draft and not messagebox.askokcancel(
+            "Open", "The current input has unsaved changes. Replace it?",
+            icon="warning", default="cancel"
+        ):
+            return
+        self._show_draft(draft)
+        self._saved_draft = self._read_draft()
 
     def _get_links(self) -> list[tuple[str, str]]:
         """Get all links from entries, ignoring empty rows.
@@ -311,6 +463,7 @@ class MainWindow:
         if message_input is None:
             return
 
+        draft = self._read_draft()
         message_input["webhook_url"] = self.webhook_url_entry.get().strip()
 
         results = queue.Queue()
@@ -321,7 +474,7 @@ class MainWindow:
         self._send_thread.start()
 
         self.send_button.config(state=tk.DISABLED, text="Sending...")
-        self._wait_for_send_result(results)
+        self._wait_for_send_result(results, draft)
 
     @staticmethod
     def _send_in_background(presenter: MessagePresenter, message_input: dict, results: queue.Queue):
@@ -337,20 +490,38 @@ class MainWindow:
             result = False, hide_token(f"Unexpected error: {error!r}")
         results.put(result)
 
-    def _wait_for_send_result(self, results: queue.Queue):
+    def _wait_for_send_result(self, results: queue.Queue, draft: MessageDraft):
         """Check for the result repeatedly on the main thread, then show it."""
         try:
             success, message = results.get_nowait()
         except queue.Empty:
-            self.root.after(self.SEND_POLL_INTERVAL_MS, self._wait_for_send_result, results)
+            self.root.after(self.SEND_POLL_INTERVAL_MS, self._wait_for_send_result, results, draft)
             return
 
         self.send_button.config(state=tk.NORMAL, text="Send")
 
         if success:
+            self._sent_draft = draft
             messagebox.showinfo("Success", message)
         else:
             messagebox.showerror("Error", message)
+
+    def _close(self):
+        """Close the window. Ask first if the result of a send or changed input would be lost.
+
+        Input that was sent as it is needs no question, because the message is in Discord.
+        """
+        reasons = []
+        if self.send_button.instate(["disabled"]):
+            reasons.append("The message is still being sent. Closing does not cancel it, "
+                           "and you will not see whether it worked.")
+        if self._read_draft() not in (self._saved_draft, self._sent_draft):
+            reasons.append("The input has unsaved changes.")
+
+        if not reasons or messagebox.askokcancel(
+            "Close", "\n\n".join(reasons + ["Close the window?"]), icon="warning", default="cancel"
+        ):
+            self.root.destroy()
 
     def run(self):
         """Run the application until the window is closed."""
