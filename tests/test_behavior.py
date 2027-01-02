@@ -22,8 +22,12 @@ from domain.entities import DiscordMessage, Link, WebhookConfig
 from domain.value_objects import YouTubeURL
 from infrastructure.http.discord_client import DiscordClient
 from infrastructure.repositories.discord_webhook_repository import DiscordWebhookRepository
+from infrastructure.repositories.json_draft_repository import JsonDraftRepository
 from presentation.presenters.message_presenter import MessagePresenter
+from use_cases.last_draft import LastDraftUseCase
+from use_cases.open_draft import OpenDraftUseCase
 from use_cases.preview_message import PreviewMessageUseCase
+from use_cases.save_draft import SaveDraftUseCase
 from use_cases.send_message import SendMessageUseCase
 
 WEBHOOK_URL = "https://discord.com/api/webhooks/1/dummy"
@@ -59,10 +63,13 @@ def make_message(**changes) -> DiscordMessage:
     return DiscordMessage(**{**values, **changes})
 
 
-def make_presenter() -> MessagePresenter:
-    """Wire the layers the same way as main.py."""
+def make_presenter(last_path_file: str = os.devnull) -> MessagePresenter:
+    """Wire the layers the same way as main.py. By default, no last file is remembered."""
     repository = DiscordWebhookRepository(DiscordClient())
-    return MessagePresenter(SendMessageUseCase(repository), PreviewMessageUseCase())
+    drafts = JsonDraftRepository(last_path_file)
+    return MessagePresenter(SendMessageUseCase(repository), PreviewMessageUseCase(),
+                            SaveDraftUseCase(drafts), OpenDraftUseCase(drafts),
+                            LastDraftUseCase(drafts))
 
 
 class PayloadTest(unittest.TestCase):
@@ -432,7 +439,7 @@ class LocalServerTest(unittest.TestCase):
 class PresenterTest(unittest.TestCase):
     def test_converts_input_to_entities(self):
         send, preview = Mock(), Mock()
-        presenter = MessagePresenter(send, preview)
+        presenter = MessagePresenter(send, preview, Mock(), Mock(), Mock())
 
         self.assertIs(presenter.send_message(webhook_url=WEBHOOK_URL, **INPUT),
                       send.execute.return_value)
