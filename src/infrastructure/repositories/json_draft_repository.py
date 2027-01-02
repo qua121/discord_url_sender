@@ -2,6 +2,7 @@
 import contextlib
 import json
 import os
+import shutil
 import tempfile
 from domain.entities import MessageDraft
 from domain.repositories.draft_repository import DraftRepository
@@ -24,6 +25,7 @@ class JsonDraftRepository(DraftRepository):
         data.update((key, getattr(draft, key)) for key in self.TEXT_KEYS)
         data["links"] = [{"name": name, "url": url} for name, url in draft.links]
 
+        path = os.path.realpath(path)  # Replace the target of a link, not the link
         temp_path = None
         try:
             content = json.dumps(data, indent=2, ensure_ascii=False).encode("utf-8")
@@ -32,6 +34,8 @@ class JsonDraftRepository(DraftRepository):
                 file.write(content)
                 file.flush()
                 os.fsync(file.fileno())
+            if os.name == "posix" and os.path.exists(path):  # Temporary files are private
+                shutil.copymode(path, temp_path)
             os.replace(temp_path, path)
         except (OSError, UnicodeEncodeError) as error:
             if temp_path:

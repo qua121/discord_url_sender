@@ -1,7 +1,7 @@
 """Message draft entity."""
 import re
 from dataclasses import dataclass
-from .webhook_config import WebhookConfig
+from typing import ClassVar
 
 
 @dataclass
@@ -10,6 +10,10 @@ class MessageDraft:
 
     It has no webhook URL, because anyone who knows that URL can post to the channel.
     """
+
+    # Wider than WebhookConfig.URL_PATTERN: the token is also secret in a URL that cannot be
+    # used as it is, such as one without https://
+    WEBHOOK_PATTERN: ClassVar[re.Pattern] = re.compile(r"/webhooks/[0-9]+/[A-Z0-9_-]", re.IGNORECASE)
 
     channel_url: str
     username: str
@@ -31,6 +35,6 @@ class MessageDraft:
             inputs += [(f"Link {number}", text) for text in link]
 
         for label, text in inputs:
-            if re.search(WebhookConfig.URL_PATTERN.pattern, text, re.IGNORECASE):
+            if self.WEBHOOK_PATTERN.search(text):
                 return label
         return ""
