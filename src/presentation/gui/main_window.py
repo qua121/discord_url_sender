@@ -5,7 +5,7 @@ import sys
 import threading
 import tkinter as tk
 import traceback
-from tkinter import ttk, scrolledtext, messagebox, filedialog
+from tkinter import ttk, scrolledtext, messagebox, filedialog, colorchooser
 from typing import Optional
 from domain.entities import Link, MessageDraft, WebhookConfig
 from presentation.presenters.message_presenter import MessagePresenter
@@ -82,8 +82,49 @@ class MainWindow:
         self.username_entry = add_entry("Username:", "公式リンク")
         self.embed_title_entry = add_entry("Embed Title:", "公式リンクまとめ")
         self.embed_description_entry = add_entry("Embed Description:", "各種SNSやサービスのリンクです")
-        self.embed_color_entry = add_entry("Embed Color:", "5814783")
-        return row
+        return self._create_color_input(parent, row)
+
+    def _create_color_input(self, parent: ttk.Frame, row: int) -> int:
+        """Create the color input field, a swatch of the color and the button to pick one."""
+        ttk.Label(parent, text="Embed Color:").grid(row=row, column=0, sticky=tk.W, pady=5)
+        frame = ttk.Frame(parent)
+        frame.grid(row=row, column=1, sticky=(tk.W, tk.E), pady=2)
+        frame.columnconfigure(0, weight=1)
+        frame.columnconfigure(1, minsize=34)  # Keeps its place while the swatch is hidden
+
+        self._color_text = tk.StringVar(value="5814783")
+        self._color_text.trace_add("write", lambda *args: self._update_color_swatch())
+        self.embed_color_entry = ttk.Entry(frame, textvariable=self._color_text)
+        self.embed_color_entry.grid(row=0, column=0, sticky=(tk.W, tk.E))
+
+        self.color_swatch = tk.Frame(frame, width=24, height=18, borderwidth=1, relief=tk.SOLID)
+        self.color_swatch.grid(row=0, column=1)
+        ttk.Button(frame, text="Pick...", command=self._pick_color).grid(row=0, column=2)
+        self._update_color_swatch()
+        return row + 1
+
+    def _read_color_code(self) -> Optional[str]:
+        """Read the current color as #RRGGBB, None if it is invalid."""
+        try:
+            color = self._parse_color(self.embed_color_entry.get())
+        except ValueError:
+            return None
+        return f"#{color:06X}" if 0 <= color <= 0xFFFFFF else None
+
+    def _update_color_swatch(self):
+        """Show the current color, or no swatch if the text is not a color."""
+        code = self._read_color_code()
+        if code:
+            self.color_swatch.config(background=code)
+            self.color_swatch.grid()
+        else:
+            self.color_swatch.grid_remove()
+
+    def _pick_color(self):
+        """Let the user pick the color in a dialog."""
+        _, code = colorchooser.askcolor(self._read_color_code(), parent=self.root, title="Embed Color")
+        if code:
+            self._color_text.set(code.upper())
 
     def _create_separator(self, parent: ttk.Frame, row: int) -> int:
         """Create a horizontal line between sections."""

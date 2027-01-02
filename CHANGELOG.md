@@ -15,6 +15,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added / 追加
 - Accept a hex code such as `#58B9FF` for the embed color / Embed Color に `#58B9FF` のようなカラーコードを使えるように追加
 - Save the message to a file and open it later, without the webhook URL / Webhook URL 以外の入力をファイルに保存し、あとで開けるように追加
+- Pick the embed color in a dialog, and show the current color / Embed Color を画面で選べるようにし、今の色を表示するように追加
 
 ### Fixed / 修正
 - Treat any 2xx response as success, so a webhook URL with `?wait=true` no longer shows an error after posting / 2xx の応答をすべて成功として扱い、`?wait=true` 付きの Webhook URL で投稿後にエラーと表示されないように修正

@@ -101,7 +101,7 @@ For detailed architecture documentation, see [ARCHITECTURE.md](ARCHITECTURE.md) 
 3. **Username**: Bot display name
 4. **Embed Title**: Title for the embed message
 5. **Embed Description**: Description text
-6. **Embed Color**: Color as a hex code (e.g., `#58B9FF`) or a decimal number (e.g., 5814783)
+6. **Embed Color**: Color as a hex code (e.g., `#58B9FF`) or a decimal number (e.g., 5814783), or click "Pick..." to choose it. The square shows the current color
 7. **Links**: Add link entries with name and URL (use "Add Link" button)
 8. **Preview**: Click to preview the JSON payload
 9. **Send**: Click to send the message to Discord (the button is disabled until the result arrives)

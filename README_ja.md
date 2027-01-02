@@ -121,7 +121,7 @@ python src/main.py
 3. **Username**: Webhook投稿時の表示名を入力
 4. **Embed Title**: Embedメッセージのタイトルを入力
 5. **Embed Description**: Embedメッセージの説明を入力
-6. **Embed Color**: Embedの色を、カラーコード（例: `#58B9FF`）か10進数（例: 5814783）で入力
+6. **Embed Color**: Embedの色を、カラーコード（例: `#58B9FF`）か10進数（例: 5814783）で入力。「Pick...」ボタンで色を選ぶこともできます。今の色は横の四角に表示されます
 7. **Links**:
    - 「Add Link」ボタンでリンクを追加
    - 各リンクに名前とURLを入力

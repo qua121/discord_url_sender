@@ -55,6 +55,7 @@ class MainWindowTestCase(unittest.TestCase):
         self.messagebox = self.start_patch("presentation.gui.main_window.messagebox")
 
         self.filedialog = self.start_patch("presentation.gui.main_window.filedialog")
+        self.colorchooser = self.start_patch("presentation.gui.main_window.colorchooser")
 
         # Runs before the patches stop, so a send in progress never uses the real requests.post
         self.addCleanup(self.join_threads)
@@ -153,6 +154,43 @@ class InputTest(MainWindowTestCase):
                 self.messagebox.showerror.assert_called_once_with(
                     "Error", "Embed color must be a number like 5814783 or a code like #58B9FF")
                 self.post.assert_not_called()
+
+
+class PickColorTest(MainWindowTestCase):
+    def swatch(self):
+        """The color of the swatch, None if it is hidden."""
+        self.root.update()
+        swatch = self.window.color_swatch
+        return str(swatch.cget("background")) if swatch.winfo_ismapped() else None
+
+    def test_swatch_follows_the_text(self):
+        self.assertEqual(self.swatch(), "#58B9FF")  # The default 5814783
+        width = self.window.embed_color_entry.winfo_width()
+        for text, expected in [
+            ("red", None), ("#ff0000", "#FF0000"), ("", None), ("0", "#000000"),
+            ("-1", None), ("16777215", "#FFFFFF"), ("16777216", None), (" 255 ", "#0000FF"),
+            ("#FFF", None), ("9" * 5000, None),
+        ]:
+            with self.subTest(text=text[:20]):
+                self.fill(self.window.embed_color_entry, text)
+                self.assertEqual(self.swatch(), expected)
+                self.assertEqual(self.window.embed_color_entry.winfo_width(), width)
+        self.messagebox.showerror.assert_not_called()
+
+    def test_picked_color_is_entered(self):
+        self.colorchooser.askcolor.return_value = ((255, 128, 0), "#ff8000")
+        self.button("Pick...").invoke()
+        self.assertEqual(self.colorchooser.askcolor.call_args.args, ("#58B9FF",))
+        self.assertEqual(self.window.embed_color_entry.get(), "#FF8000")
+        self.assertEqual(self.swatch(), "#FF8000")
+        self.assertEqual(json.loads(self.preview())["embeds"][0]["color"], 0xFF8000)
+
+    def test_cancelled_dialog_keeps_the_text(self):
+        self.colorchooser.askcolor.return_value = (None, None)
+        self.fill(self.window.embed_color_entry, "red")
+        self.button("Pick...").invoke()
+        self.assertEqual(self.colorchooser.askcolor.call_args.args, (None,))
+        self.assertEqual(self.window.embed_color_entry.get(), "red")
 
 
 class MessageFileTest(MainWindowTestCase):
