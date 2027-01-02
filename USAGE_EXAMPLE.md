@@ -116,7 +116,7 @@ https://discord.com/channels/1234567890/9876543210
 ```
 #58B9FF
 ```
-※ 10進数の `5814783` でも同じ色になります
+※ 10進数の `5814783` でも同じ色になります。「Pick...」ボタンで色を選ぶこともできます。今の色は横の四角に表示され、色として読めないときは消えます
 
 ### 2. リンクの追加
 
@@ -197,6 +197,15 @@ Message sent successfully!
 - Discord server error: 時間をおき、Discordに投稿がないことを確認してから送り直す
 - その他のエラー: エラーメッセージを確認
 
+### 5. 保存して次回に使う
+
+1. 「Save...」ボタンをクリックし、ファイルの名前と場所を決める
+2. 次に起動したら「Open...」ボタンでそのファイルを開き、Webhook URLだけを入力する
+
+- Webhook URLは秘密の値なので、ファイルに保存しません。ほかの欄にWebhook URLが入っているときは、保存せずにエラーを表示します
+- 書きかけのリンクや空の行も、入力したとおりに保存します
+- 保存していない変更があるときに開くと、置き換える前に確認します。Webhook URLの欄は、開いても変わりません
+
 ## トラブルシューティング
 
 ### GUIウィンドウが表示されない
@@ -229,6 +238,12 @@ Message sent successfully!
 
 - Webhook URLが正しい形式か確認してください
 - 正しい形式: `https://discord.com/api/webhooks/{webhook_id}/{webhook_token}`（PTB版などの `ptb.discord.com`、`canary.discord.com`、`discordapp.com` も使えます）
+
+### "Open Error"
+
+- "This is not a message file saved by this app": 「Save...」で保存したファイルではありません
+- "The file is not valid JSON"、"The file is not UTF-8 text": ファイルが壊れているか、別の文字コードで保存し直されています。メモ帳で編集したときは、UTF-8で保存してください
+- どのエラーでも、画面の入力は変わりません
 
 ### "Embed color must be ..."エラー
 

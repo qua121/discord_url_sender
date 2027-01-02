@@ -15,6 +15,7 @@ GUI付きのDiscord Webhook URLセンダーアプリケーション。クリー�
 - メッセージの本文に載せるチャンネルのURLを入力
 - 送信するリンク（名前とURL）を動的に追加・削除
 - メッセージのプレビュー機能
+- 入力した内容をファイルに保存し、次回に開く機能（Webhook URLは保存しない）
 - Discord Webhookへの送信機能
 - **YouTubeサムネイル自動表示**: YouTube URLを検出して動画のサムネイルをEmbed内に自動表示
 
@@ -28,17 +29,22 @@ src/
 │   ├── entities/          # エンティティ
 │   │   ├── link.py
 │   │   ├── discord_message.py
+│   │   ├── message_draft.py
 │   │   └── webhook_config.py
 │   └── repositories/      # リポジトリインターフェース
+│       ├── draft_repository.py
 │       └── webhook_repository.py
 ├── use_cases/             # ユースケース層（アプリケーションビジネスロジック）
 │   ├── send_message.py
-│   └── preview_message.py
+│   ├── preview_message.py
+│   ├── save_draft.py
+│   └── open_draft.py
 ├── infrastructure/        # インフラストラクチャ層（外部連携）
 │   ├── http/
 │   │   └── discord_client.py
 │   └── repositories/
-│       └── discord_webhook_repository.py
+│       ├── discord_webhook_repository.py
+│       └── json_draft_repository.py
 ├── presentation/          # プレゼンテーション層（UI）
 │   ├── gui/
 │   │   └── main_window.py
@@ -51,7 +57,7 @@ src/
 
 1. **Domain層**: ビジネスロジックとエンティティを定義。外部依存なし。
 2. **Use Cases層**: アプリケーション固有のビジネスルールを実装。
-3. **Infrastructure層**: 外部サービス（Discord API）との連携を実装。
+3. **Infrastructure層**: 外部サービス（Discord API）やファイルとの連携を実装。
 4. **Presentation層**: UIとユーザーインタラクションを処理。
 
 ## 必要要件
@@ -115,13 +121,14 @@ python src/main.py
 3. **Username**: Webhook投稿時の表示名を入力
 4. **Embed Title**: Embedメッセージのタイトルを入力
 5. **Embed Description**: Embedメッセージの説明を入力
-6. **Embed Color**: Embedの色を、カラーコード（例: `#58B9FF`）か10進数（例: 5814783）で入力
+6. **Embed Color**: Embedの色を、カラーコード（例: `#58B9FF`）か10進数（例: 5814783）で入力。「Pick...」ボタンで色を選ぶこともできます。今の色は横の四角に表示されます
 7. **Links**:
    - 「Add Link」ボタンでリンクを追加
    - 各リンクに名前とURLを入力
    - 「Remove」ボタンで不要なリンクを削除
 8. **Preview**: メッセージのJSONプレビューを表示
 9. **Send**: Discordにメッセージを送信（結果が出るまでボタンは無効になります）
+10. **Save... / Open...**: Webhook URL以外の入力をファイル（JSON）に保存し、次回に開いて使う。Webhook URLは、知っている人なら誰でも投稿できる秘密の値なので保存しません。起動するたびに入力してください
 
 ## Discord Webhook URLの取得方法
 
