@@ -1,5 +1,7 @@
 """Tests for saving and opening a message file, without the window."""
 import json
+import os
+import stat
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,6 +33,14 @@ class MessageFileTestCase(unittest.TestCase):
 
 
 class SaveAndOpenTest(MessageFileTestCase):
+    # Also the ones that cannot be sent, because the token in them is still secret
+    WEBHOOK_URLS = [
+        WEBHOOK_URL, f"see {WEBHOOK_URL}?wait=true", WEBHOOK_URL.upper(),
+        "discord.com/api/webhooks/1/dummy", "http://discord.com/api/v10/webhooks/1/dummy",
+        "https://www.discord.com/api/webhooks/1/dummy",
+        "https://discord.com:443/api/webhooks/1/dummy", "/webhooks/1/dummy",
+    ]
+
     def test_everything_comes_back_as_typed(self):
         for draft in [DRAFT, MessageDraft("", "", "", "", "red", [])]:
             with self.subTest(draft=draft):
@@ -63,7 +73,7 @@ class SaveAndOpenTest(MessageFileTestCase):
                              ("embed_title", "Embed Title"),
                              ("embed_description", "Embed Description"),
                              ("embed_color", "Embed Color")]:
-            for url in [WEBHOOK_URL, f"see {WEBHOOK_URL}?wait=true", WEBHOOK_URL.upper()]:
+            for url in self.WEBHOOK_URLS:
                 with self.subTest(field=field, url=url):
                     draft = MessageDraft(**{**vars(DRAFT), field: url})
                     success, error = self.presenter.save_draft(str(self.path), draft)
@@ -77,6 +87,28 @@ class SaveAndOpenTest(MessageFileTestCase):
                 self.assertFalse(success)
                 self.assertTrue(error.startswith("Link 2 contains a webhook URL"), error)
                 self.assertEqual(self.files(), [])
+
+
+@unittest.skipUnless(os.name == "posix", "file modes and links as on Linux and macOS")
+class OverwriteTest(MessageFileTestCase):
+    def setUp(self):
+        super().setUp()
+        self.path.write_text("old", encoding="utf-8")
+
+    def test_mode_is_kept(self):
+        for mode in [0o644, 0o664, 0o600]:
+            with self.subTest(mode=oct(mode)):
+                self.path.chmod(mode)
+                self.assertEqual(self.presenter.save_draft(str(self.path), DRAFT), (True, ""))
+                self.assertEqual(stat.S_IMODE(self.path.stat().st_mode), mode)
+
+    def test_link_is_kept_and_its_target_is_written(self):
+        (self.folder / "sub").mkdir()
+        link = self.folder / "sub" / "link.json"
+        link.symlink_to(self.path)
+        self.assertEqual(self.presenter.save_draft(str(link), DRAFT), (True, ""))
+        self.assertTrue(link.is_symlink())
+        self.assertEqual(self.presenter.open_draft(str(self.path)), (DRAFT, ""))
 
 
 class FailedSaveTest(MessageFileTestCase):
