@@ -1,7 +1,10 @@
 """Message presenter for handling UI interactions."""
-from domain.entities import WebhookConfig, DiscordMessage, Link
+from typing import Optional
+from domain.entities import WebhookConfig, DiscordMessage, Link, MessageDraft
 from use_cases.send_message import SendMessageUseCase
 from use_cases.preview_message import PreviewMessageUseCase
+from use_cases.save_draft import SaveDraftUseCase
+from use_cases.open_draft import OpenDraftUseCase
 
 
 class MessagePresenter:
@@ -10,16 +13,22 @@ class MessagePresenter:
     def __init__(
         self,
         send_message_use_case: SendMessageUseCase,
-        preview_message_use_case: PreviewMessageUseCase
+        preview_message_use_case: PreviewMessageUseCase,
+        save_draft_use_case: SaveDraftUseCase,
+        open_draft_use_case: OpenDraftUseCase
     ):
         """Initialize presenter with use cases.
 
         Args:
             send_message_use_case: Use case for sending messages
             preview_message_use_case: Use case for previewing messages
+            save_draft_use_case: Use case for saving the message input
+            open_draft_use_case: Use case for opening a saved message input
         """
         self.send_message_use_case = send_message_use_case
         self.preview_message_use_case = preview_message_use_case
+        self.save_draft_use_case = save_draft_use_case
+        self.open_draft_use_case = open_draft_use_case
 
     def send_message(
         self,
@@ -95,3 +104,19 @@ class MessagePresenter:
 
         # Execute use case
         return self.preview_message_use_case.execute(message)
+
+    def save_draft(self, path: str, draft: MessageDraft) -> tuple[bool, str]:
+        """Save the message input to a file.
+
+        Returns:
+            tuple: (success, error_message)
+        """
+        return self.save_draft_use_case.execute(path, draft)
+
+    def open_draft(self, path: str) -> tuple[Optional[MessageDraft], str]:
+        """Open a saved message input.
+
+        Returns:
+            tuple: (draft, error_message), the draft is None if the file cannot be used
+        """
+        return self.open_draft_use_case.execute(path)

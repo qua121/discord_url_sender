@@ -32,8 +32,9 @@ Presentation → Use Cases → Domain ← Infrastructure
 - `Link`: リンク情報（名前とURL）
 - `DiscordMessage`: Discord メッセージ全体のデータ
 - `WebhookConfig`: Webhook設定
+- `MessageDraft`: 画面に入力されたままの内容（書きかけを含み、Webhook URLは含まない）。ファイルへの保存に使う
 
-各エンティティは以下を持つ:
+`MessageDraft`以外のエンティティは以下を持つ:
 - データの保持（dataclass）
 - バリデーションロジック（`validate()`メソッド）
 - 外部形式への変換（`to_dict()`、`to_payload()`メソッド）
@@ -41,6 +42,7 @@ Presentation → Use Cases → Domain ← Infrastructure
 #### Repositories（リポジトリインターフェース）
 - `WebhookRepository`: Webhook操作の抽象インターフェース
   - `send_message()`: メッセージ送信の契約を定義
+- `DraftRepository`: 入力内容の保存と読み込みの抽象インターフェース
 
 **特徴**:
 - 外部ライブラリへの依存なし（標準ライブラリのみ）
@@ -70,6 +72,9 @@ Presentation → Use Cases → Domain ← Infrastructure
 1. メッセージをバリデーション
 2. JSON形式のプレビューを生成
 
+#### SaveDraftUseCase、OpenDraftUseCase
+入力内容の保存と読み込みのユースケース。保存の前に、Webhook URLがほかの欄に入っていないかを確かめる
+
 **特徴**:
 - リポジトリインターフェースを通じて外部と連携
 - ビジネスフロー全体を管理
@@ -96,6 +101,11 @@ Discord APIとのHTTP通信を担当:
 - `DiscordClient`を使用してメッセージを送信
 - HTTPステータスコードを成功/失敗に変換
 
+#### JsonDraftRepository
+`DraftRepository`インターフェースの実装:
+- 入力内容をJSONファイルに保存。一時ファイルに書いてから置き換えるので、失敗しても元のファイルは残る
+- 読み込むときに形式を確かめる。形式を変えるときは`VERSION`を上げ、古い版のファイルも読めるようにする
+
 **特徴**:
 - Domain層のインターフェースを実装
 - 外部ライブラリ（requests）への依存を隔離
@@ -121,8 +131,10 @@ UIとUse Casesの橋渡し:
 #### MainWindow（GUI）
 Tkinterを使ったGUIウィンドウ:
 - 入力フォームの表示
-- リンクの動的追加/削除
+- 色の選択と、今の色の表示
+- リンクの動的追加/削除/並べ替え
 - プレビュー表示
+- 入力内容の保存と読み込み（未保存の変更があれば、置き換える前に確認）
 - 送信ボタン（送信は別スレッドで行い、結果は`queue`で受け取ってメインスレッドで表示）
 
 **特徴**:
@@ -140,15 +152,20 @@ Tkinterを使ったGUIウィンドウ:
 # Infrastructure層のインスタンス作成
 discord_client = DiscordClient()
 webhook_repository = DiscordWebhookRepository(discord_client)
+draft_repository = JsonDraftRepository()
 
 # Use Cases層のインスタンス作成
 send_message_use_case = SendMessageUseCase(webhook_repository)
 preview_message_use_case = PreviewMessageUseCase()
+save_draft_use_case = SaveDraftUseCase(draft_repository)
+open_draft_use_case = OpenDraftUseCase(draft_repository)
 
 # Presentation層のインスタンス作成
 message_presenter = MessagePresenter(
     send_message_use_case,
-    preview_message_use_case
+    preview_message_use_case,
+    save_draft_use_case,
+    open_draft_use_case
 )
 
 # GUIの起動
