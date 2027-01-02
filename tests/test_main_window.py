@@ -20,6 +20,7 @@ from unittest.mock import Mock, patch
 
 try:
     import tkinter as tk
+    from tkinter import font as tkfont
 except ImportError:
     if os.environ.get("REQUIRE_GUI_TESTS"):
         raise
@@ -339,6 +340,75 @@ class RemoveLinkTest(MainWindowTestCase):
             "Warning", "At least one link is required")
         self.assertEqual(len(self.window.link_entries), 1)
         self.assertTrue(self.window.link_entries[0][0].winfo_exists())
+
+
+class MoveLinkTest(MainWindowTestCase):
+    def setUp(self):
+        super().setUp()
+        self.fill_links(("a", "https://a.example"), ("b", "https://b.example"),
+                        ("c", "https://c.example"))
+
+    def move(self, name, arrow):
+        row_frame = next(row for row, entry, _ in self.window.link_entries if entry.get() == name)
+        self.button(arrow, row_frame).invoke()
+        self.root.update()
+
+    def assert_order(self, expected):
+        rows = self.window.link_entries
+        self.assertEqual("".join(name.get() for _, name, _ in rows), expected)
+        self.assertEqual(sorted(rows, key=lambda row: row[0].winfo_rooty()), rows)  # On the screen
+        # The Tab key follows this order
+        self.assertEqual(self.window.links_frame.winfo_children(), [row[0] for row in rows])
+
+    def test_moves_one_step(self):
+        for name, arrow, expected in [
+            ("c", "↑", "acb"), ("c", "↑", "cab"), ("c", "↑", "cab"),
+            ("c", "↓", "acb"), ("c", "↓", "abc"), ("c", "↓", "abc"), ("a", "↓", "bac"),
+        ]:
+            with self.subTest(name=name, arrow=arrow, expected=expected):
+                self.move(name, arrow)
+                self.assert_order(expected)
+
+        self.send()
+        fields = self.post.call_args.kwargs["json"]["embeds"][0]["fields"]
+        self.assertEqual([(f["name"], f["value"]) for f in fields],
+                         [(name, f"https://{name}.example") for name in "bac"])
+
+    def test_moved_link_can_be_removed_and_others_added(self):
+        self.move("c", "↑")
+        self.button("Remove", self.window.link_entries[1][0]).invoke()
+        self.button("Add Link").invoke()
+        self.fill(self.window.link_entries[-1][1], "d")
+        self.root.update()
+        self.assert_order("abd")
+
+    def test_moved_link_stays_visible(self):
+        for _ in range(12):
+            self.button("Add Link").invoke()
+        self.window.links_canvas.yview_moveto(0)
+        canvas = self.window.links_canvas
+        for _ in range(12):
+            self.move("a", "↓")
+            row_frame = next(row for row, entry, _ in self.window.link_entries if entry.get() == "a")
+            top = row_frame.winfo_rooty() - canvas.winfo_rooty()
+            self.assertGreaterEqual(top, -1)
+            self.assertLessEqual(top + row_frame.winfo_height(), canvas.winfo_height() + 1)
+
+    def test_buttons_are_visible_with_any_font_size(self):
+        canvas = self.window.links_canvas
+        for name in ["TkDefaultFont", "TkTextFont"]:
+            tkfont.nametofont(name, root=self.root).configure(size=14)
+        for width in [800, 1200]:
+            with self.subTest(width=width):
+                self.root.geometry(f"{width}x700")
+                self.root.update()
+                row_frame, _, url_entry = self.window.link_entries[0]
+                remove = self.button("Remove", row_frame)
+                right = remove.winfo_rootx() + remove.winfo_width()
+                self.assertLessEqual(right, canvas.winfo_rootx() + canvas.winfo_width())
+                self.assertGreaterEqual(right, canvas.winfo_rootx() + canvas.winfo_width() - 10)
+                self.assertEqual(remove.winfo_width(), remove.winfo_reqwidth())
+                self.assertGreater(url_entry.winfo_width(), 100)
 
 
 class ScrollLinksTest(MainWindowTestCase):

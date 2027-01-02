@@ -14,7 +14,7 @@ A GUI application for sending URL collections to Discord via webhooks, built wit
 - **GUI Interface**: Easy-to-use graphical interface for webhook operations
 - **Webhook URL Input**: Configure Discord webhook URLs
 - **Channel URL Support**: Optional channel URL shown in the message text
-- **Dynamic Link Management**: Add and remove links dynamically
+- **Dynamic Link Management**: Add, remove and reorder links dynamically
 - **Message Preview**: Preview JSON payload before sending
 - **Save and Open**: Keep the message in a file for the next time (without the webhook URL)
 - **Discord Integration**: Send formatted embed messages to Discord
@@ -102,7 +102,7 @@ For detailed architecture documentation, see [ARCHITECTURE.md](ARCHITECTURE.md) 
 4. **Embed Title**: Title for the embed message
 5. **Embed Description**: Description text
 6. **Embed Color**: Color as a hex code (e.g., `#58B9FF`) or a decimal number (e.g., 5814783), or click "Pick..." to choose it. The square shows the current color
-7. **Links**: Add link entries with name and URL (use "Add Link" button)
+7. **Links**: Add link entries with name and URL (use "Add Link" button), and move them with "↑" and "↓"
 8. **Preview**: Click to preview the JSON payload
 9. **Send**: Click to send the message to Discord (the button is disabled until the result arrives)
 10. **Save... / Open...**: Save everything except the webhook URL to a JSON file, and open it the next time. The webhook URL is never saved, because anyone who knows it can post to the channel; enter it after each start

@@ -157,7 +157,9 @@ class MainWindow:
             lambda e: canvas.configure(scrollregion=canvas.bbox("all"))
         )
 
-        canvas.create_window((0, 0), window=self.links_frame, anchor="nw")
+        window_id = canvas.create_window((0, 0), window=self.links_frame, anchor="nw")
+        # Rows are as wide as the list, so their buttons are always visible
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(window_id, width=e.width))
         canvas.configure(yscrollcommand=scrollbar.set)
 
         canvas.pack(side="left", fill="both", expand=True)
@@ -246,18 +248,18 @@ class MainWindow:
         row_frame.pack(fill=tk.X, pady=2)
 
         # Link name
-        name_label = ttk.Label(row_frame, text="Name:", width=10)
-        name_label.pack(side=tk.LEFT, padx=2)
+        name_label = ttk.Label(row_frame, text="Name:", width=6)
         name_entry = ttk.Entry(row_frame, width=20)
         name_entry.insert(0, name)
-        name_entry.pack(side=tk.LEFT, padx=2)
 
         # Link URL
         url_label = ttk.Label(row_frame, text="URL:", width=5)
-        url_label.pack(side=tk.LEFT, padx=2)
         url_entry = ttk.Entry(row_frame, width=40)
         url_entry.insert(0, url)
-        url_entry.pack(side=tk.LEFT, padx=2)
+
+        # Move buttons
+        up_btn = ttk.Button(row_frame, text="↑", width=2, command=lambda: self._move_link(row_frame, -1))
+        down_btn = ttk.Button(row_frame, text="↓", width=2, command=lambda: self._move_link(row_frame, 1))
 
         # Remove button
         remove_btn = ttk.Button(
@@ -265,14 +267,40 @@ class MainWindow:
             text="Remove",
             command=lambda: self._remove_link_entry(row_frame, name_entry, url_entry)
         )
-        remove_btn.pack(side=tk.LEFT, padx=2)
 
-        self._bind_wheel(row_frame, name_label, name_entry, url_label, url_entry, remove_btn)
-        for widget in (name_entry, url_entry, remove_btn):
+        # The URL takes the space that is left, so it comes last
+        for widget in (remove_btn, down_btn, up_btn):
+            widget.pack(side=tk.RIGHT, padx=2)
+        for widget in (name_label, name_entry, url_label):
+            widget.pack(side=tk.LEFT, padx=2)
+        url_entry.pack(side=tk.LEFT, fill=tk.X, expand=True, padx=2)
+
+        self._bind_wheel(row_frame, name_label, name_entry, url_label, url_entry,
+                         up_btn, down_btn, remove_btn)
+        for widget in (name_entry, url_entry, up_btn, down_btn, remove_btn):
             widget.bind("<FocusIn>", lambda e: self._show_link(row_frame))
 
         # Store reference
         self.link_entries.append((row_frame, name_entry, url_entry))
+
+    def _move_link(self, row_frame: ttk.Frame, step: int):
+        """Move a link entry row down by one (or up, if step is -1), unless it is at the end."""
+        rows = [row[0] for row in self.link_entries]
+        index = rows.index(row_frame)
+        if not 0 <= index + step < len(rows):
+            return
+        self.link_entries.insert(index + step, self.link_entries.pop(index))
+
+        # Change the place on the screen, and the stacking order, which the Tab key follows
+        neighbor = rows[index + step]
+        if step < 0:
+            row_frame.pack_configure(before=neighbor)
+            row_frame.lower(neighbor)
+        else:
+            row_frame.pack_configure(after=neighbor)
+            row_frame.lift(neighbor)
+        self.root.update_idletasks()  # The row gets its new place here
+        self._show_link(row_frame)
 
     def _remove_link_entry(self, row_frame, name_entry, url_entry):
         """Remove a link entry row."""

@@ -139,6 +139,9 @@ https://discord.com/channels/1234567890/9876543210
 - Name: `マシュマロ`
 - URL: `https://marshmallow-qa.com/example`
 
+**リンクを並べ替え**:
+- リンクの「↑」「↓」ボタンをクリックすると、1つずつ動きます。Discordにも画面の順番で表示されます
+
 **リンクを削除**:
 - 不要なリンクの「Remove」ボタンをクリック
 
