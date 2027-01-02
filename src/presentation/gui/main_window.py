@@ -5,9 +5,9 @@ import sys
 import threading
 import tkinter as tk
 import traceback
-from tkinter import ttk, scrolledtext, messagebox
+from tkinter import ttk, scrolledtext, messagebox, filedialog
 from typing import Optional
-from domain.entities import Link, WebhookConfig
+from domain.entities import Link, MessageDraft, WebhookConfig
 from presentation.presenters.message_presenter import MessagePresenter
 
 try:
@@ -22,6 +22,7 @@ class MainWindow:
     SEND_POLL_INTERVAL_MS = 50
     WHEEL_STEP_PIXELS = 45
     LINKS_WHEEL_TAG = "LinksWheel"
+    FILE_TYPES = [("Message file", "*.json"), ("All files", "*.*")]
 
     def __init__(self, root: tk.Tk, presenter: MessagePresenter):
         """Initialize main window.
@@ -42,6 +43,9 @@ class MainWindow:
         self._send_thread: Optional[threading.Thread] = None
 
         self._create_widgets()
+
+        # Input at the start or at the last save or open, to notice changes since then
+        self._saved_draft = self._read_draft()
 
     def _create_widgets(self):
         """Create all widgets."""
@@ -176,9 +180,12 @@ class MainWindow:
         self.links_canvas.yview_moveto(1)
 
     def _create_action_buttons(self, parent: ttk.Frame, row: int) -> int:
-        """Create the preview and send buttons."""
+        """Create the buttons for the message file, preview and send."""
         buttons_frame = ttk.Frame(parent)
         buttons_frame.grid(row=row, column=0, columnspan=2, pady=10)
+        ttk.Button(buttons_frame, text="Open...", command=self._open_draft).pack(side=tk.LEFT, padx=5)
+        ttk.Button(buttons_frame, text="Save...", command=self._save_draft).pack(side=tk.LEFT, padx=5)
+        ttk.Label(buttons_frame, text="(without the webhook URL)").pack(side=tk.LEFT, padx=(0, 30))
         ttk.Button(buttons_frame, text="Preview", command=self._preview_message).pack(side=tk.LEFT, padx=5)
         self.send_button = ttk.Button(buttons_frame, text="Send", command=self._send_message)
         self.send_button.pack(side=tk.LEFT, padx=5)
@@ -192,7 +199,7 @@ class MainWindow:
         self.preview_text.grid(row=row, column=0, columnspan=2, sticky=(tk.W, tk.E, tk.N, tk.S), pady=5)
         parent.rowconfigure(row, weight=1)
 
-    def _add_link_entry(self):
+    def _add_link_entry(self, name: str = "", url: str = ""):
         """Add a new link entry row."""
         row_frame = ttk.Frame(self.links_frame)
         row_frame.pack(fill=tk.X, pady=2)
@@ -201,12 +208,14 @@ class MainWindow:
         name_label = ttk.Label(row_frame, text="Name:", width=10)
         name_label.pack(side=tk.LEFT, padx=2)
         name_entry = ttk.Entry(row_frame, width=20)
+        name_entry.insert(0, name)
         name_entry.pack(side=tk.LEFT, padx=2)
 
         # Link URL
         url_label = ttk.Label(row_frame, text="URL:", width=5)
         url_label.pack(side=tk.LEFT, padx=2)
         url_entry = ttk.Entry(row_frame, width=40)
+        url_entry.insert(0, url)
         url_entry.pack(side=tk.LEFT, padx=2)
 
         # Remove button
@@ -231,6 +240,75 @@ class MainWindow:
             self.link_entries.remove((row_frame, name_entry, url_entry))
         else:
             messagebox.showwarning("Warning", "At least one link is required")
+
+    def _read_draft(self) -> MessageDraft:
+        """Read the message input as typed, without the webhook URL."""
+        return MessageDraft(
+            channel_url=self.channel_url_entry.get(),
+            username=self.username_entry.get(),
+            embed_title=self.embed_title_entry.get(),
+            embed_description=self.embed_description_entry.get(),
+            embed_color=self.embed_color_entry.get(),
+            links=[(name_entry.get(), url_entry.get()) for _, name_entry, url_entry in self.link_entries]
+        )
+
+    def _show_draft(self, draft: MessageDraft):
+        """Replace the message input. The webhook URL stays as it is."""
+        for entry, text in [
+            (self.channel_url_entry, draft.channel_url),
+            (self.username_entry, draft.username),
+            (self.embed_title_entry, draft.embed_title),
+            (self.embed_description_entry, draft.embed_description),
+            (self.embed_color_entry, draft.embed_color),
+        ]:
+            entry.delete(0, tk.END)
+            entry.insert(0, text)
+
+        for row_frame, _, _ in self.link_entries:
+            row_frame.destroy()
+        self.link_entries.clear()
+        for name, url in draft.links or [("", "")]:
+            self._add_link_entry(name, url)
+        self.links_canvas.yview_moveto(0)
+
+        self.preview_text.delete(1.0, tk.END)  # It shows the message before
+
+    def _save_draft(self):
+        """Save the message input to a file that the user chooses."""
+        path = filedialog.asksaveasfilename(
+            parent=self.root, title="Save message (without the webhook URL)",
+            filetypes=self.FILE_TYPES, defaultextension=".json"
+        )
+        if not path:
+            return
+
+        draft = self._read_draft()
+        success, error = self.presenter.save_draft(path, draft)
+        if not success:
+            messagebox.showerror("Save Error", error)
+            return
+        self._saved_draft = draft
+        messagebox.showinfo("Saved", "The message was saved. The webhook URL is secret, so it is "
+                                     "not in the file. Enter it again after the next start")
+
+    def _open_draft(self):
+        """Replace the message input by a file that the user chooses."""
+        path = filedialog.askopenfilename(parent=self.root, title="Open message",
+                                          filetypes=self.FILE_TYPES)
+        if not path:
+            return
+
+        draft, error = self.presenter.open_draft(path)
+        if draft is None:
+            messagebox.showerror("Open Error", error)
+            return
+        if self._read_draft() != self._saved_draft and not messagebox.askokcancel(
+            "Open", "The current input has unsaved changes. Replace it?",
+            icon="warning", default="cancel"
+        ):
+            return
+        self._show_draft(draft)
+        self._saved_draft = self._read_draft()
 
     def _get_links(self) -> list[tuple[str, str]]:
         """Get all links from entries, ignoring empty rows.

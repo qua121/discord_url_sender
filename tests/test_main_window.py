@@ -10,6 +10,7 @@ import io
 import json
 import os
 import runpy
+import tempfile
 import threading
 import time
 import unittest
@@ -52,6 +53,8 @@ class MainWindowTestCase(unittest.TestCase):
         self.post = self.start_patch("requests.post")
         self.post.return_value = Mock(status_code=204, text="")
         self.messagebox = self.start_patch("presentation.gui.main_window.messagebox")
+
+        self.filedialog = self.start_patch("presentation.gui.main_window.filedialog")
 
         # Runs before the patches stop, so a send in progress never uses the real requests.post
         self.addCleanup(self.join_threads)
@@ -150,6 +153,134 @@ class InputTest(MainWindowTestCase):
                 self.messagebox.showerror.assert_called_once_with(
                     "Error", "Embed color must be a number like 5814783 or a code like #58B9FF")
                 self.post.assert_not_called()
+
+
+class MessageFileTest(MainWindowTestCase):
+    LINKS = [("サイト", "https://example.com"), ("name only", ""), ("", ""), ("", "typing ")]
+
+    def setUp(self):
+        super().setUp()
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.path = Path(folder.name) / "links.json"
+        self.filedialog.asksaveasfilename.return_value = str(self.path)
+        self.filedialog.askopenfilename.return_value = str(self.path)
+
+    def entries(self):
+        window = self.window
+        return [window.channel_url_entry, window.username_entry, window.embed_title_entry,
+                window.embed_description_entry, window.embed_color_entry]
+
+    def input(self):
+        return ([entry.get() for entry in self.entries()],
+                [(name.get(), url.get()) for _, name, url in self.window.link_entries])
+
+    def fill_all(self):
+        for number, entry in enumerate(self.entries()):
+            self.fill(entry, f" text {number}")
+        self.fill_links(*self.LINKS)
+        return self.input()
+
+    def change_all(self):
+        for entry in self.entries():
+            self.fill(entry, "other")
+        self.fill_links(*[("other", "other")] * 6)
+
+    def save(self):
+        self.button("Save...").invoke()
+
+    def open(self):
+        self.button("Open...").invoke()
+
+    def test_opened_input_is_as_typed(self):
+        saved = self.fill_all()
+        self.save()
+        self.messagebox.showinfo.assert_called_once()
+        self.change_all()
+        self.preview()
+        self.fill(self.window.webhook_url_entry, "typed")
+        self.open()
+
+        self.messagebox.showerror.assert_called_once()  # By the preview
+        self.assertEqual(self.input(), saved)
+        self.assertEqual(len(self.window.links_frame.winfo_children()), len(self.LINKS))
+        self.assertEqual(self.window.webhook_url_entry.get(), "typed")
+        # The preview of the old message would be misleading
+        self.assertEqual(self.window.preview_text.get("1.0", tk.END).strip(), "")
+
+    def test_webhook_url_is_not_saved(self):
+        self.save()
+        content = self.path.read_text(encoding="utf-8")
+        self.assertNotIn("webhook", content)
+        self.assertNotIn("dummy", content)
+        self.assertIn("webhook URL", self.messagebox.showinfo.call_args.args[1])
+
+    def test_no_links_leaves_an_empty_row(self):
+        self.save()
+        data = json.loads(self.path.read_text(encoding="utf-8"))
+        self.path.write_text(json.dumps({**data, "links": []}), encoding="utf-8")
+        self.open()
+        self.assertEqual(self.input()[1], [("", "")])
+
+    def test_failed_open_changes_nothing(self):
+        self.path.write_text("{", encoding="utf-8")
+        before = self.fill_all()
+        self.open()
+        self.messagebox.showerror.assert_called_once()
+        self.messagebox.askokcancel.assert_not_called()
+        self.assertEqual(self.input(), before)
+
+    def test_failed_save_is_shown_and_not_taken_as_saved(self):
+        self.save()
+        self.fill(self.window.channel_url_entry, WEBHOOK_URL)
+        self.messagebox.reset_mock()
+        self.save()
+        self.messagebox.showerror.assert_called_once()
+        self.messagebox.showinfo.assert_not_called()
+        self.open()
+        self.messagebox.askokcancel.assert_called_once()
+
+    def test_cancelled_dialogs_do_nothing(self):
+        before = self.fill_all()
+        for cancelled in ["", ()]:  # Tk returns either of them
+            self.filedialog.asksaveasfilename.return_value = cancelled
+            self.filedialog.askopenfilename.return_value = cancelled
+            self.save()
+            self.open()
+        self.assertEqual(self.messagebox.mock_calls, [])
+        self.assertEqual(self.input(), before)
+        self.assertFalse(self.path.exists())
+
+    def test_asks_before_replacing_changed_input(self):
+        self.save()
+        saved = self.input()
+        self.open()
+        self.messagebox.askokcancel.assert_not_called()  # Saved
+
+        for change in [lambda: self.fill(self.window.embed_title_entry, "changed"),
+                       lambda: self.fill_links(("changed", "https://example.com"))]:
+            change()
+            changed = self.input()
+            self.messagebox.askokcancel.return_value = False
+            self.open()
+            self.assertEqual(self.input(), changed)
+            self.messagebox.askokcancel.return_value = True
+            self.open()
+            self.assertEqual(self.input(), saved)
+
+        self.messagebox.reset_mock()
+        self.open()
+        self.messagebox.askokcancel.assert_not_called()  # Just opened
+
+    def test_does_not_ask_right_after_start(self):
+        self.save()
+        for child in self.root.winfo_children():
+            child.destroy()
+        self.window = MainWindow(self.root, make_presenter())
+        self.fill(self.window.webhook_url_entry, WEBHOOK_URL)  # Open does not replace it
+        self.open()
+        self.messagebox.askokcancel.assert_not_called()
+        self.assertEqual(self.input()[1], [("Site", "https://example.com")])
 
 
 class RemoveLinkTest(MainWindowTestCase):
